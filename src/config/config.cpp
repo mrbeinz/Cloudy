@@ -1,0 +1,143 @@
+#include "config.h"
+#include <nlohmann/json.hpp>
+#include <filesystem>
+#include <fstream>
+#include <Windows.h>
+#include <ShlObj.h>
+
+using json = nlohmann::json;
+namespace fs = std::filesystem;
+
+namespace cfg {
+
+std::string dir() {
+    PWSTR p = nullptr;
+    SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &p);
+    std::wstring w = p ? std::wstring(p) : L"";
+    if (p) CoTaskMemFree(p);
+    fs::path d = fs::path(w) / L"Cloudy" / L"profiles";
+    std::error_code ec; fs::create_directories(d, ec);
+    return d.string();
+}
+
+std::vector<std::string> list_profiles() {
+    std::vector<std::string> out;
+    std::error_code ec;
+    if (!fs::exists(dir(), ec)) return out;
+    for (auto& e : fs::directory_iterator(dir(), ec))
+        if (!ec && e.path().extension() == ".json")
+            out.push_back(e.path().stem().string());
+    return out;
+}
+
+static json serialize(const Config& c) {
+    auto arr4 = [](const float* a){ return json::array({a[0], a[1], a[2], a[3]}); };
+    return {
+        {"esp", {
+            {"enabled",    c.esp.enabled},
+            {"box",        c.esp.box},
+            {"name",       c.esp.name},
+            {"health_bar", c.esp.health_bar},
+            {"distance",   c.esp.distance},
+            {"team_check", c.esp.team_check},
+            {"tracer",     c.esp.tracer},
+            {"max_dist",   c.esp.max_dist},
+            {"box_thick",  c.esp.box_thick},
+            {"col_enemy",  arr4(c.esp.col_enemy)},
+            {"col_ally",   arr4(c.esp.col_ally)},
+            {"col_text",   arr4(c.esp.col_text)},
+        }},
+        {"combat", {
+            {"enabled",       c.combat.enabled},
+            {"hold_key",      c.combat.hold_key},
+            {"keybind",       c.combat.keybind},
+            {"fov",           c.combat.fov},
+            {"smooth",        c.combat.smooth},
+            {"prediction",    c.combat.prediction},
+            {"pred_strength", c.combat.pred_strength},
+            {"team_check",    c.combat.team_check},
+            {"draw_fov",      c.combat.draw_fov},
+            {"draw_target",   c.combat.draw_target},
+            {"col_fov",       arr4(c.combat.col_fov)},
+        }},
+        {"misc", {
+            {"watermark",   c.misc.watermark},
+            {"show_fps",    c.misc.show_fps},
+            {"crosshair",   c.misc.crosshair},
+            {"cross_style", c.misc.cross_style},
+            {"cross_sz",    c.misc.cross_sz},
+            {"col_cross",   arr4(c.misc.col_cross)},
+            {"tag",         c.misc.tag},
+        }},
+    };
+}
+
+static void read4(const json& arr, float* dst) {
+    for (int i = 0; i < 4 && i < (int)arr.size(); ++i) dst[i] = arr[i].get<float>();
+}
+
+static void apply(const json& j, Config& c) {
+    if (j.contains("esp")) {
+        auto& e = j["esp"];
+        c.esp.enabled    = e.value("enabled",    c.esp.enabled);
+        c.esp.box        = e.value("box",        c.esp.box);
+        c.esp.name       = e.value("name",       c.esp.name);
+        c.esp.health_bar = e.value("health_bar", c.esp.health_bar);
+        c.esp.distance   = e.value("distance",   c.esp.distance);
+        c.esp.team_check = e.value("team_check", c.esp.team_check);
+        c.esp.tracer     = e.value("tracer",     c.esp.tracer);
+        c.esp.max_dist   = e.value("max_dist",   c.esp.max_dist);
+        c.esp.box_thick  = e.value("box_thick",  c.esp.box_thick);
+        if (e.contains("col_enemy")) read4(e["col_enemy"], c.esp.col_enemy);
+        if (e.contains("col_ally"))  read4(e["col_ally"],  c.esp.col_ally);
+        if (e.contains("col_text"))  read4(e["col_text"],  c.esp.col_text);
+    }
+    if (j.contains("combat")) {
+        auto& k = j["combat"];
+        c.combat.enabled       = k.value("enabled",       c.combat.enabled);
+        c.combat.hold_key      = k.value("hold_key",      c.combat.hold_key);
+        c.combat.keybind       = k.value("keybind",       c.combat.keybind);
+        c.combat.fov           = k.value("fov",           c.combat.fov);
+        c.combat.smooth        = k.value("smooth",        c.combat.smooth);
+        c.combat.prediction    = k.value("prediction",    c.combat.prediction);
+        c.combat.pred_strength = k.value("pred_strength", c.combat.pred_strength);
+        c.combat.team_check    = k.value("team_check",    c.combat.team_check);
+        c.combat.draw_fov      = k.value("draw_fov",      c.combat.draw_fov);
+        c.combat.draw_target   = k.value("draw_target",   c.combat.draw_target);
+        if (k.contains("col_fov")) read4(k["col_fov"], c.combat.col_fov);
+    }
+    if (j.contains("misc")) {
+        auto& m = j["misc"];
+        c.misc.watermark   = m.value("watermark",   c.misc.watermark);
+        c.misc.show_fps    = m.value("show_fps",    c.misc.show_fps);
+        c.misc.crosshair   = m.value("crosshair",   c.misc.crosshair);
+        c.misc.cross_style = m.value("cross_style", c.misc.cross_style);
+        c.misc.cross_sz    = m.value("cross_sz",    c.misc.cross_sz);
+        c.misc.tag         = m.value("tag",         c.misc.tag);
+        if (m.contains("col_cross")) read4(m["col_cross"], c.misc.col_cross);
+    }
+}
+
+bool save(const std::string& name, const Config& c) {
+    std::ofstream f(dir() + "/" + name + ".json");
+    if (!f) return false;
+    f << serialize(c).dump(2);
+    return true;
+}
+
+bool load(const std::string& name, Config& c) {
+    std::ifstream f(dir() + "/" + name + ".json");
+    if (!f) return false;
+    try {
+        json j; f >> j;
+        apply(j, c);
+        return true;
+    } catch (...) { return false; }
+}
+
+bool remove(const std::string& name) {
+    std::error_code ec;
+    return fs::remove(dir() + "/" + name + ".json", ec);
+}
+
+} // namespace cfg

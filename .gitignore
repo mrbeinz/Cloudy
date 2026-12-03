@@ -1,0 +1,12 @@
+build/
+out/
+.vs/
+.vscode/
+*.exe
+*.pdb
+*.ilk
+*.obj
+*.log
+CMakeUserPresets.json
+vcpkg_installed/
+.cache/
