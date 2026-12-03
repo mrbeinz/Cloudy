@@ -30,46 +30,55 @@ std::vector<std::string> list_profiles() {
     return out;
 }
 
+static json pack4(const float* a) {
+    json arr = json::array();
+    arr.push_back(a[0]);
+    arr.push_back(a[1]);
+    arr.push_back(a[2]);
+    arr.push_back(a[3]);
+    return arr;
+}
+
 static json serialize(const Config& c) {
-    auto arr4 = [](const float* a){ return json::array({a[0], a[1], a[2], a[3]}); };
-    return {
-        {"esp", {
-            {"enabled",    c.esp.enabled},
-            {"box",        c.esp.box},
-            {"name",       c.esp.name},
-            {"health_bar", c.esp.health_bar},
-            {"distance",   c.esp.distance},
-            {"team_check", c.esp.team_check},
-            {"tracer",     c.esp.tracer},
-            {"max_dist",   c.esp.max_dist},
-            {"box_thick",  c.esp.box_thick},
-            {"col_enemy",  arr4(c.esp.col_enemy)},
-            {"col_ally",   arr4(c.esp.col_ally)},
-            {"col_text",   arr4(c.esp.col_text)},
-        }},
-        {"combat", {
-            {"enabled",       c.combat.enabled},
-            {"hold_key",      c.combat.hold_key},
-            {"keybind",       c.combat.keybind},
-            {"fov",           c.combat.fov},
-            {"smooth",        c.combat.smooth},
-            {"prediction",    c.combat.prediction},
-            {"pred_strength", c.combat.pred_strength},
-            {"team_check",    c.combat.team_check},
-            {"draw_fov",      c.combat.draw_fov},
-            {"draw_target",   c.combat.draw_target},
-            {"col_fov",       arr4(c.combat.col_fov)},
-        }},
-        {"misc", {
-            {"watermark",   c.misc.watermark},
-            {"show_fps",    c.misc.show_fps},
-            {"crosshair",   c.misc.crosshair},
-            {"cross_style", c.misc.cross_style},
-            {"cross_sz",    c.misc.cross_sz},
-            {"col_cross",   arr4(c.misc.col_cross)},
-            {"tag",         c.misc.tag},
-        }},
-    };
+    json j;
+
+    json& e = j["esp"];
+    e["enabled"]    = c.esp.enabled;
+    e["box"]        = c.esp.box;
+    e["name"]       = c.esp.name;
+    e["health_bar"] = c.esp.health_bar;
+    e["distance"]   = c.esp.distance;
+    e["team_check"] = c.esp.team_check;
+    e["tracer"]     = c.esp.tracer;
+    e["max_dist"]   = c.esp.max_dist;
+    e["box_thick"]  = c.esp.box_thick;
+    e["col_enemy"]  = pack4(c.esp.col_enemy);
+    e["col_ally"]   = pack4(c.esp.col_ally);
+    e["col_text"]   = pack4(c.esp.col_text);
+
+    json& k = j["combat"];
+    k["enabled"]       = c.combat.enabled;
+    k["hold_key"]      = c.combat.hold_key;
+    k["keybind"]       = c.combat.keybind;
+    k["fov"]           = c.combat.fov;
+    k["smooth"]        = c.combat.smooth;
+    k["prediction"]    = c.combat.prediction;
+    k["pred_strength"] = c.combat.pred_strength;
+    k["team_check"]    = c.combat.team_check;
+    k["draw_fov"]      = c.combat.draw_fov;
+    k["draw_target"]   = c.combat.draw_target;
+    k["col_fov"]       = pack4(c.combat.col_fov);
+
+    json& m = j["misc"];
+    m["watermark"]   = c.misc.watermark;
+    m["show_fps"]    = c.misc.show_fps;
+    m["crosshair"]   = c.misc.crosshair;
+    m["cross_style"] = c.misc.cross_style;
+    m["cross_sz"]    = c.misc.cross_sz;
+    m["col_cross"]   = pack4(c.misc.col_cross);
+    m["tag"]         = c.misc.tag;
+
+    return j;
 }
 
 static void read4(const json& arr, float* dst) {
