@@ -34,5 +34,4 @@ target_link_libraries(cloudy PRIVATE
 
 set_target_properties(cloudy PROPERTIES
     OUTPUT_NAME "cloudy"
-    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/Release"
 )
