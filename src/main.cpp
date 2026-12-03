@@ -13,6 +13,8 @@
 #include <imgui.h>
 #include <Windows.h>
 #include <chrono>
+#include <cstdio>
+#include <string>
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     gfx::Overlay o;
@@ -23,6 +25,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     cfg::load("default", cfg);
 
     Attachment att;
+    mod::CombatState combat_state;
     bool menu_open   = true;
     bool passthrough = false;
     o.set_click_through(passthrough);
@@ -31,7 +34,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     float fps     = 0.f;
     int   retry_t = 0;
 
-    uintptr_t players_svc = 0;
+    uintptr_t players_svc  = 0;
     int       prev_menu_key = cfg.menu_key;
 
     while (o.pump()) {
@@ -40,7 +43,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         last = now;
         if (dt > 0.f) fps = 0.9f * fps + 0.1f * (1.f / dt);
 
-        // While first-run binding is pending, force menu open + input enabled.
+        // Force menu open / interactive while first-run bind is pending.
         if (!cfg.first_run_bound) {
             if (!menu_open || passthrough) {
                 menu_open   = true;
@@ -48,7 +51,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 o.set_click_through(false);
             }
         } else {
-            // If user changed the bind in Misc tab, reset edge state (prevents stuck toggle).
             if (prev_menu_key != cfg.menu_key) {
                 (void)GetAsyncKeyState(cfg.menu_key);
                 prev_menu_key = cfg.menu_key;
@@ -86,7 +88,19 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             }
         }
 
-        // Build debug context for the overlay.
+        // Run self-test every frame — it's cheap and gives live feedback.
+        Validation v = loader::validate(att, players_svc, local, cam.fov);
+
+        // Build the status pill text (overwrites loader's generic status when attached).
+        std::string status_str = att.status;
+        if (att.attached) {
+            if (v.all_ok)                 status_str = "attached - verified";
+            else if (v.first_fail && *v.first_fail) {
+                status_str  = "attached - ";
+                status_str += v.first_fail;
+            }
+        }
+
         ui::DebugCtx dbg;
         dbg.fake_dm       = att.off.fake_dm;
         dbg.data_model    = att.off.data_model;
@@ -105,18 +119,21 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         dbg.cam_pos[1]    = cam.pos.y;
         dbg.cam_pos[2]    = cam.pos.z;
         dbg.cam_fov       = cam.fov;
+        dbg.valid         = v;
 
         o.begin_frame();
         ImDrawList* dl = ImGui::GetWindowDrawList();
 
         if (cfg.first_run_bound) {
             mod::draw_esp(dl, cfg.esp, players, local, cam, (float)o.w, (float)o.h);
-            mod::tick_combat(cfg.combat, players, local, cam, (float)o.w, (float)o.h);
-            mod::draw_combat_overlay(dl, cfg.combat, (float)o.w, (float)o.h);
+            mod::tick_combat(cfg.combat, combat_state, att.proc,
+                             players, local, cam,
+                             (float)o.w, (float)o.h, dt);
+            mod::draw_combat_overlay(dl, cfg.combat, combat_state, (float)o.w, (float)o.h);
             mod::draw_misc(dl, cfg.misc, (float)o.w, (float)o.h, fps);
         }
 
-        ui::draw_menu(cfg, menu_open, att.attached, att.status.c_str(), dbg);
+        ui::draw_menu(cfg, menu_open, att.attached, status_str.c_str(), dbg);
 
         o.end_frame();
     }

@@ -45,10 +45,11 @@ std::string vk_name(int vk) {
     return b;
 }
 
-bool keybind_capture(const char* label, int* vk, float btn_w) {
+bool keybind_capture(const char* label, int* vk, float btn_w, bool allow_mouse) {
     ImGui::PushID(label);
-    static int listening_id_global = 0;
-    const int my_id = (int)(uintptr_t)vk;  // unique per field address
+    static int  listening_id_global = 0;
+    static bool mouse_primed        = true; // once all mouse buttons are up after click, we may capture mouse
+    const int my_id = (int)(uintptr_t)vk;
 
     char btn[64];
     if (listening_id_global == my_id)
@@ -62,22 +63,36 @@ bool keybind_capture(const char* label, int* vk, float btn_w) {
         listening_id_global == my_id ? IM_COL32(255,230,170,255) : IM_COL32(190,215,245,250));
     bool pressed = ImGui::Button(btn, ImVec2(btn_w, 32));
     ImGui::PopStyleColor(2);
-    if (pressed) listening_id_global = my_id;
+    if (pressed) {
+        listening_id_global = my_id;
+        mouse_primed        = !allow_mouse; // if mouse bindable, must wait for release
+    }
 
     ImGui::SameLine();
     ImGui::TextUnformatted(label);
 
     bool changed = false;
     if (listening_id_global == my_id) {
-        for (int k = 0x08; k <= 0xFE; ++k) {
-            // skip mouse buttons and modifier-only keys
-            if (k == VK_LBUTTON || k == VK_RBUTTON || k == VK_MBUTTON ||
-                k == VK_XBUTTON1 || k == VK_XBUTTON2) continue;
-            if (GetAsyncKeyState(k) & 0x8000) {
-                *vk = k;
-                listening_id_global = 0;
-                changed = true;
-                break;
+        if (allow_mouse && !mouse_primed) {
+            bool any_mouse = (GetAsyncKeyState(VK_LBUTTON) & 0x8000)
+                          || (GetAsyncKeyState(VK_RBUTTON) & 0x8000)
+                          || (GetAsyncKeyState(VK_MBUTTON) & 0x8000)
+                          || (GetAsyncKeyState(VK_XBUTTON1) & 0x8000)
+                          || (GetAsyncKeyState(VK_XBUTTON2) & 0x8000);
+            if (!any_mouse) mouse_primed = true;
+        } else {
+            int start = allow_mouse ? 0x01 : 0x08;
+            for (int k = start; k <= 0xFE; ++k) {
+                if (!allow_mouse) {
+                    if (k == VK_LBUTTON || k == VK_RBUTTON || k == VK_MBUTTON ||
+                        k == VK_XBUTTON1 || k == VK_XBUTTON2) continue;
+                }
+                if (GetAsyncKeyState(k) & 0x8000) {
+                    *vk = k;
+                    listening_id_global = 0;
+                    changed = true;
+                    break;
+                }
             }
         }
     }

@@ -65,20 +65,45 @@ static void tab_combat(Config& c) {
     section_header("aim engine");
     cloud_toggle("enable",                   &c.combat.enabled);
     cloud_toggle("hold key (off = toggle)",  &c.combat.hold_key);
-    keybind_capture("aim keybind",           &c.combat.keybind);
+    keybind_capture("aim keybind",           &c.combat.keybind,  140.f, true);
+    keybind_capture("fire keybind",          &c.combat.fire_key, 140.f, true);
+    cloud_toggle("only when firing",         &c.combat.only_when_firing);
     cloud_slider("fov",       &c.combat.fov,    10.f, 500.f, "%.0f");
     cloud_slider("smoothing", &c.combat.smooth,  1.f,  25.f, "%.2f");
-    cloud_toggle("draw fov circle",          &c.combat.draw_fov);
-    cloud_toggle("team check",               &c.combat.team_check);
+
+    const char* curves[] = { "linear", "ease-out" };
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(222, 234, 250, 240));
+    ImGui::Combo("smoothing curve", &c.combat.smoothing_curve, curves, 2);
+    ImGui::PopStyleColor();
+
+    const char* bones[] = { "root", "head", "torso", "nearest" };
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(222, 234, 250, 240));
+    ImGui::Combo("bone priority", &c.combat.bone, bones, 4);
+    ImGui::PopStyleColor();
+
+    ImGui::Dummy(ImVec2(0, 6));
+    section_header("aimlock");
+    cloud_toggle("stick to target",       &c.combat.aimlock);
+    cloud_toggle("auto-reset on kill",    &c.combat.auto_reset_on_kill);
+    cloud_toggle("team check",            &c.combat.team_check);
+
+    ImGui::Dummy(ImVec2(0, 6));
+    section_header("humanization");
+    cloud_toggle("enable humanization",   &c.combat.humanize);
+    cloud_slider("jitter (px)",   &c.combat.jitter_px,     0.f, 5.f, "%.1f");
+    cloud_slider_int("input delay (ms)",  &c.combat.input_delay_ms, 0, 30);
 
     ImGui::Dummy(ImVec2(0, 6));
     section_header("prediction");
-    cloud_toggle("enable prediction",        &c.combat.prediction);
+    cloud_toggle("enable prediction",     &c.combat.prediction);
     cloud_slider("strength",   &c.combat.pred_strength, 0.f, 0.5f);
 
     ImGui::Dummy(ImVec2(0, 6));
-    section_header("colors");
-    ImGui::ColorEdit4("fov color", c.combat.col_fov);
+    section_header("visuals");
+    cloud_toggle("draw fov circle",       &c.combat.draw_fov);
+    cloud_toggle("draw target line",      &c.combat.draw_target_line);
+    ImGui::ColorEdit4("fov color",  c.combat.col_fov);
+    ImGui::ColorEdit4("lock color", c.combat.col_lock);
 }
 
 static void tab_esp(Config& c) {
@@ -145,7 +170,43 @@ static void row_f3(const char* label, const float v[3]) {
     ImGui::TextUnformatted(buf);
 }
 
+static void draw_check(const char* label, bool ok, const char* note = nullptr) {
+    ImU32 col = ok ? IM_COL32(20, 130, 60, 255) : IM_COL32(170, 40, 40, 255);
+    const char* mark = ok ? "[OK]" : "[FAIL]";
+    ImGui::PushStyleColor(ImGuiCol_Text, col);
+    ImGui::TextUnformatted(mark);
+    ImGui::PopStyleColor();
+    ImGui::SameLine(80);
+    ImGui::TextUnformatted(label);
+    if (note && *note) {
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(118, 138, 170, 255));
+        ImGui::Text("- %s", note);
+        ImGui::PopStyleColor();
+    }
+}
+
 static void tab_debug(const DebugCtx& d) {
+    section_header("self-test");
+    const auto& v = d.valid;
+    draw_check("Pointer chain resolved (RVA -> DataModel)", v.ptr_resolved);
+    draw_check("Players service found",                    v.players_svc_ok);
+    draw_check("LocalPlayer found",                        v.local_found);
+    draw_check("Character present (join game)",            v.char_found);
+    draw_check("Humanoid offsets readable",                v.humanoid_ok);
+    draw_check("BasePart / Primitive offsets readable",    v.primitive_ok);
+    draw_check("Camera FOV offset readable",               v.camera_ok);
+
+    ImGui::Dummy(ImVec2(0, 8));
+    ImU32 verdict_col = v.all_ok ? IM_COL32(20, 130, 60, 255) : IM_COL32(170, 60, 40, 255);
+    ImGui::PushStyleColor(ImGuiCol_Text, verdict_col);
+    if (v.all_ok)
+        ImGui::TextUnformatted("ALL CHECKS PASS - offsets are live, Cloudy is reading Roblox correctly");
+    else
+        ImGui::Text("FIRST FAILURE: %s", v.first_fail);
+    ImGui::PopStyleColor();
+
+    ImGui::Dummy(ImVec2(0, 10));
     section_header("resolved pointers");
     row_hex("FakeDataModel:", d.fake_dm);
     row_hex("DataModel:",     d.data_model);

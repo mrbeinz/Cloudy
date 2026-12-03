@@ -1,5 +1,6 @@
 #pragma once
 #include "config/config.h"
+#include "loader/loader.h"
 #include <cstdint>
 
 namespace ui {
@@ -18,6 +19,7 @@ struct DebugCtx {
     float     local_pos[3]  = {};
     float     cam_pos[3]    = {};
     float     cam_fov       = 0.f;
+    Validation valid{};
 };
 
 void draw_menu(Config&         c,

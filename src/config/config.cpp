@@ -57,17 +57,27 @@ static json serialize(const Config& c) {
     e["col_text"]   = pack4(c.esp.col_text);
 
     json& k = j["combat"];
-    k["enabled"]       = c.combat.enabled;
-    k["hold_key"]      = c.combat.hold_key;
-    k["keybind"]       = c.combat.keybind;
-    k["fov"]           = c.combat.fov;
-    k["smooth"]        = c.combat.smooth;
-    k["prediction"]    = c.combat.prediction;
-    k["pred_strength"] = c.combat.pred_strength;
-    k["team_check"]    = c.combat.team_check;
-    k["draw_fov"]      = c.combat.draw_fov;
-    k["draw_target"]   = c.combat.draw_target;
-    k["col_fov"]       = pack4(c.combat.col_fov);
+    k["enabled"]          = c.combat.enabled;
+    k["hold_key"]         = c.combat.hold_key;
+    k["keybind"]          = c.combat.keybind;
+    k["fire_key"]         = c.combat.fire_key;
+    k["only_when_firing"] = c.combat.only_when_firing;
+    k["fov"]              = c.combat.fov;
+    k["smooth"]           = c.combat.smooth;
+    k["smoothing_curve"]  = c.combat.smoothing_curve;
+    k["bone"]             = c.combat.bone;
+    k["aimlock"]          = c.combat.aimlock;
+    k["auto_reset_on_kill"] = c.combat.auto_reset_on_kill;
+    k["humanize"]         = c.combat.humanize;
+    k["jitter_px"]        = c.combat.jitter_px;
+    k["input_delay_ms"]   = c.combat.input_delay_ms;
+    k["prediction"]       = c.combat.prediction;
+    k["pred_strength"]    = c.combat.pred_strength;
+    k["team_check"]       = c.combat.team_check;
+    k["draw_fov"]         = c.combat.draw_fov;
+    k["draw_target_line"] = c.combat.draw_target_line;
+    k["col_fov"]          = pack4(c.combat.col_fov);
+    k["col_lock"]         = pack4(c.combat.col_lock);
 
     json& m = j["misc"];
     m["watermark"]   = c.misc.watermark;
@@ -106,17 +116,27 @@ static void apply_json(const json& j, Config& c) {
     }
     if (j.contains("combat")) {
         auto& k = j["combat"];
-        c.combat.enabled       = k.value("enabled",       c.combat.enabled);
-        c.combat.hold_key      = k.value("hold_key",      c.combat.hold_key);
-        c.combat.keybind       = k.value("keybind",       c.combat.keybind);
-        c.combat.fov           = k.value("fov",           c.combat.fov);
-        c.combat.smooth        = k.value("smooth",        c.combat.smooth);
-        c.combat.prediction    = k.value("prediction",    c.combat.prediction);
-        c.combat.pred_strength = k.value("pred_strength", c.combat.pred_strength);
-        c.combat.team_check    = k.value("team_check",    c.combat.team_check);
-        c.combat.draw_fov      = k.value("draw_fov",      c.combat.draw_fov);
-        c.combat.draw_target   = k.value("draw_target",   c.combat.draw_target);
-        if (k.contains("col_fov")) read4(k["col_fov"], c.combat.col_fov);
+        c.combat.enabled            = k.value("enabled",            c.combat.enabled);
+        c.combat.hold_key           = k.value("hold_key",           c.combat.hold_key);
+        c.combat.keybind            = k.value("keybind",            c.combat.keybind);
+        c.combat.fire_key           = k.value("fire_key",           c.combat.fire_key);
+        c.combat.only_when_firing   = k.value("only_when_firing",   c.combat.only_when_firing);
+        c.combat.fov                = k.value("fov",                c.combat.fov);
+        c.combat.smooth             = k.value("smooth",             c.combat.smooth);
+        c.combat.smoothing_curve    = k.value("smoothing_curve",    c.combat.smoothing_curve);
+        c.combat.bone               = k.value("bone",               c.combat.bone);
+        c.combat.aimlock            = k.value("aimlock",            c.combat.aimlock);
+        c.combat.auto_reset_on_kill = k.value("auto_reset_on_kill", c.combat.auto_reset_on_kill);
+        c.combat.humanize           = k.value("humanize",           c.combat.humanize);
+        c.combat.jitter_px          = k.value("jitter_px",          c.combat.jitter_px);
+        c.combat.input_delay_ms     = k.value("input_delay_ms",     c.combat.input_delay_ms);
+        c.combat.prediction         = k.value("prediction",         c.combat.prediction);
+        c.combat.pred_strength      = k.value("pred_strength",      c.combat.pred_strength);
+        c.combat.team_check         = k.value("team_check",         c.combat.team_check);
+        c.combat.draw_fov           = k.value("draw_fov",           c.combat.draw_fov);
+        c.combat.draw_target_line   = k.value("draw_target_line",   c.combat.draw_target_line);
+        if (k.contains("col_fov"))  read4(k["col_fov"],  c.combat.col_fov);
+        if (k.contains("col_lock")) read4(k["col_lock"], c.combat.col_lock);
     }
     if (j.contains("misc")) {
         auto& m = j["misc"];

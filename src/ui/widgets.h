@@ -10,5 +10,5 @@ namespace ui {
     void        section_header  (const char* title);
     void        help_text       (const char* text);
     std::string vk_name         (int vk);
-    bool        keybind_capture (const char* label, int* vk, float btn_w = 140.f);
+    bool        keybind_capture (const char* label, int* vk, float btn_w = 140.f, bool allow_mouse = false);
 }
