@@ -85,7 +85,7 @@ static void read4(const json& arr, float* dst) {
     for (int i = 0; i < 4 && i < (int)arr.size(); ++i) dst[i] = arr[i].get<float>();
 }
 
-static void apply(const json& j, Config& c) {
+static void apply_json(const json& j, Config& c) {
     if (j.contains("esp")) {
         auto& e = j["esp"];
         c.esp.enabled    = e.value("enabled",    c.esp.enabled);
@@ -139,7 +139,7 @@ bool load(const std::string& name, Config& c) {
     if (!f) return false;
     try {
         json j; f >> j;
-        apply(j, c);
+        apply_json(j, c);
         return true;
     } catch (...) { return false; }
 }
