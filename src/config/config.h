@@ -9,6 +9,8 @@ struct Config {
     mod::EspCfg    esp;
     mod::CombatCfg combat;
     mod::MiscCfg   misc;
+    bool           first_run_bound = false;  // flipped true once user binds a menu key
+    int            menu_key        = 0x2D;   // VK_INSERT default — overwritten by first-run bind
 };
 
 namespace cfg {

@@ -78,6 +78,9 @@ static json serialize(const Config& c) {
     m["col_cross"]   = pack4(c.misc.col_cross);
     m["tag"]         = c.misc.tag;
 
+    j["first_run_bound"] = c.first_run_bound;
+    j["menu_key"]        = c.menu_key;
+
     return j;
 }
 
@@ -125,6 +128,8 @@ static void apply_json(const json& j, Config& c) {
         c.misc.tag         = m.value("tag",         c.misc.tag);
         if (m.contains("col_cross")) read4(m["col_cross"], c.misc.col_cross);
     }
+    c.first_run_bound = j.value("first_run_bound", c.first_run_bound);
+    c.menu_key        = j.value("menu_key",        c.menu_key);
 }
 
 bool save(const std::string& name, const Config& c) {

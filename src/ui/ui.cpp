@@ -8,7 +8,7 @@
 
 namespace ui {
 
-enum Tab { TAB_COMBAT, TAB_ESP, TAB_MISC, TAB_CONFIG };
+enum Tab { TAB_COMBAT, TAB_ESP, TAB_MISC, TAB_DEBUG, TAB_CONFIG };
 static int  g_tab = TAB_COMBAT;
 static char g_profile[64] = "default";
 
@@ -21,10 +21,9 @@ static void draw_cloud(ImDrawList* dl, ImVec2 c, float s, ImU32 col) {
         ImVec2(c.x + s*0.7f, c.y + s*0.45f), col);
 }
 
-static void header(ImVec2 pos, ImVec2 sz, bool attached, const char* status, int pc) {
-    ImDrawList* dl = ImGui::GetWindowDrawList();
+static void sky_banner(ImDrawList* dl, ImVec2 pos, float width, float height) {
     dl->AddRectFilledMultiColor(
-        pos, ImVec2(pos.x + sz.x, pos.y + 60),
+        pos, ImVec2(pos.x + width, pos.y + height),
         IM_COL32(140, 195, 245, 255),
         IM_COL32(195, 220, 250, 255),
         IM_COL32(220, 235, 250, 255),
@@ -32,21 +31,26 @@ static void header(ImVec2 pos, ImVec2 sz, bool attached, const char* status, int
 
     float t = (float)ImGui::GetTime();
     auto drift = [&](float speed, float off, float y, float r, int a){
-        float x = std::fmod(t * speed + off, sz.x + 200.f) - 100.f;
+        float x = std::fmod(t * speed + off, width + 200.f) - 100.f;
         draw_cloud(dl, ImVec2(pos.x + x, pos.y + y), r, IM_COL32(255,255,255,a));
     };
-    drift( 8.f,   0.f, 20.f, 14.f, 170);
-    drift( 5.f, 120.f, 40.f, 10.f, 120);
-    drift(11.f,  60.f, 14.f, 12.f, 150);
+    drift( 8.f,   0.f, height * 0.35f, 14.f, 170);
+    drift( 5.f, 120.f, height * 0.65f, 10.f, 120);
+    drift(11.f,  60.f, height * 0.25f, 12.f, 150);
+}
+
+static void header(ImVec2 pos, ImVec2 sz, bool attached, const char* status, int pc) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    sky_banner(dl, pos, sz.x, 60.f);
 
     draw_cloud(dl, ImVec2(pos.x + 36, pos.y + 30), 14.f, IM_COL32(255,255,255,235));
     dl->AddText(ImVec2(pos.x + 68, pos.y + 14),
         IM_COL32(25, 45, 90, 255), "Cloudy");
     dl->AddText(ImVec2(pos.x + 68, pos.y + 36),
-        IM_COL32(70, 100, 150, 220), "roblox overlay  ·  by olivia");
+        IM_COL32(70, 100, 150, 220), "roblox overlay  \xc2\xb7  by olivia");
 
     char buf[96];
-    std::snprintf(buf, sizeof(buf), "%s  ·  %d players", status, pc);
+    std::snprintf(buf, sizeof(buf), "%s  \xc2\xb7  %d players", status, pc);
     ImU32 pill_a = attached ? IM_COL32(170, 230, 190, 255) : IM_COL32(250, 200, 200, 255);
     ImU32 pill_b = attached ? IM_COL32(120, 200, 150, 255) : IM_COL32(240, 160, 160, 255);
     ImU32 pill_t = attached ? IM_COL32( 20,  70,  40, 255) : IM_COL32( 90,  25,  25, 255);
@@ -61,6 +65,7 @@ static void tab_combat(Config& c) {
     section_header("aim engine");
     cloud_toggle("enable",                   &c.combat.enabled);
     cloud_toggle("hold key (off = toggle)",  &c.combat.hold_key);
+    keybind_capture("aim keybind",           &c.combat.keybind);
     cloud_slider("fov",       &c.combat.fov,    10.f, 500.f, "%.0f");
     cloud_slider("smoothing", &c.combat.smooth,  1.f,  25.f, "%.2f");
     cloud_toggle("draw fov circle",          &c.combat.draw_fov);
@@ -74,7 +79,6 @@ static void tab_combat(Config& c) {
     ImGui::Dummy(ImVec2(0, 6));
     section_header("colors");
     ImGui::ColorEdit4("fov color", c.combat.col_fov);
-    help_text("Right-click binding = VK 0x02. Keybind capture widget — coming soon.");
 }
 
 static void tab_esp(Config& c) {
@@ -97,6 +101,11 @@ static void tab_esp(Config& c) {
 }
 
 static void tab_misc(Config& c) {
+    section_header("menu");
+    keybind_capture("menu toggle", &c.menu_key);
+    help_text("Press this key in-game to show / hide the Cloudy menu.");
+
+    ImGui::Dummy(ImVec2(0, 6));
     section_header("overlay");
     cloud_toggle("watermark", &c.misc.watermark);
     cloud_toggle("fps",       &c.misc.show_fps);
@@ -114,6 +123,54 @@ static void tab_misc(Config& c) {
     if (ImGui::InputText("##tag", tag_buf, sizeof(tag_buf))) {
         c.misc.tag = tag_buf;
     }
+}
+
+static void row_hex(const char* label, uintptr_t v) {
+    char buf[64];
+    if (v) std::snprintf(buf, sizeof(buf), "0x%016llX", (unsigned long long)v);
+    else   std::snprintf(buf, sizeof(buf), "(zero — resolve failed)");
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(190);
+    ImU32 col = v ? IM_COL32(20, 100, 50, 255) : IM_COL32(170, 40, 40, 255);
+    ImGui::PushStyleColor(ImGuiCol_Text, col);
+    ImGui::TextUnformatted(buf);
+    ImGui::PopStyleColor();
+}
+
+static void row_f3(const char* label, const float v[3]) {
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "%.2f, %.2f, %.2f", v[0], v[1], v[2]);
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(190);
+    ImGui::TextUnformatted(buf);
+}
+
+static void tab_debug(const DebugCtx& d) {
+    section_header("resolved pointers");
+    row_hex("FakeDataModel:", d.fake_dm);
+    row_hex("DataModel:",     d.data_model);
+    row_hex("Workspace:",     d.workspace);
+    row_hex("Camera:",        d.camera);
+    row_hex("VisualEngine:",  d.visual_engine);
+    row_hex("Players svc:",   d.players_svc);
+    row_hex("LocalPlayer:",   d.local_inst);
+
+    ImGui::Dummy(ImVec2(0, 8));
+    section_header("live readout");
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%d", d.player_count);
+    ImGui::TextUnformatted("Players found:"); ImGui::SameLine(190); ImGui::TextUnformatted(buf);
+    std::snprintf(buf, sizeof(buf), "%.1f / %.1f", d.local_health, d.local_max_hp);
+    ImGui::TextUnformatted("Local HP:"); ImGui::SameLine(190); ImGui::TextUnformatted(buf);
+    row_f3("Local position:", d.local_pos);
+    row_f3("Camera position:", d.cam_pos);
+    std::snprintf(buf, sizeof(buf), "%.1f", d.cam_fov);
+    ImGui::TextUnformatted("Camera FOV:"); ImGui::SameLine(190); ImGui::TextUnformatted(buf);
+
+    ImGui::Dummy(ImVec2(0, 10));
+    help_text("If a pointer reads zero in-game, the matching offset is stale — "
+              "paste these values back to your builder and the single field gets "
+              "patched. Everything green = Cloudy is reading Roblox cleanly.");
 }
 
 static void tab_config(Config& c) {
@@ -137,18 +194,70 @@ static void tab_config(Config& c) {
     ImGui::EndChild();
 
     ImGui::Dummy(ImVec2(0, 10));
-    help_text("INSERT toggles menu + input passthrough.   END closes Cloudy.");
+    help_text("Current menu toggle lives in Misc.   END exits Cloudy at any time.");
 }
 
-void draw_menu(Config& c, bool& open, bool attached, const char* status, int pc) {
+static void first_run_window(Config& c) {
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImVec2 size(540, 300);
+    ImGui::SetNextWindowPos(ImVec2(vp->Size.x * 0.5f, vp->Size.y * 0.5f),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(size);
+
+    bool open = true;
+    ImGui::Begin("##first_run", &open,
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoMove     | ImGuiWindowFlags_NoCollapse |
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings);
+
+    ImVec2 wp = ImGui::GetWindowPos();
+    ImVec2 ws = ImGui::GetWindowSize();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    sky_banner(dl, wp, ws.x, 64.f);
+    draw_cloud(dl, ImVec2(wp.x + 32, wp.y + 32), 16.f, IM_COL32(255,255,255,235));
+    dl->AddText(ImVec2(wp.x + 66, wp.y + 16),
+        IM_COL32(25, 45, 90, 255), "Welcome to Cloudy");
+    dl->AddText(ImVec2(wp.x + 66, wp.y + 40),
+        IM_COL32(70, 100, 150, 230), "first-time setup \xc2\xb7 one step");
+
+    ImGui::Dummy(ImVec2(0, 56));
+    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 110, 255));
+    ImGui::TextWrapped("Bind a key to show and hide the menu.");
+    ImGui::PopStyleColor();
+
+    ImGui::Dummy(ImVec2(0, 6));
+    help_text("Click the button below, then press any key on your keyboard. "
+              "Pick something that won't collide with your game's keybinds "
+              "(F6, F8, Insert, ` or - all work well).");
+    ImGui::Dummy(ImVec2(0, 14));
+
+    if (keybind_capture("menu toggle", &c.menu_key, 200.f)) {
+        c.first_run_bound = true;
+        cfg::save("default", c);
+    }
+
+    ImGui::Dummy(ImVec2(0, 14));
+    char line[128];
+    std::snprintf(line, sizeof(line), "Current bind: %s", vk_name(c.menu_key).c_str());
+    ImGui::TextDisabled("%s", line);
+
+    ImGui::End();
+}
+
+void draw_menu(Config& c, bool& open, bool attached, const char* status, const DebugCtx& dbg) {
+    if (!c.first_run_bound) {
+        first_run_window(c);
+        return;
+    }
     if (!open) return;
+
     ImGui::SetNextWindowSize(ImVec2(760, 500), ImGuiCond_FirstUseEver);
     ImGui::Begin("##cloudy_main", &open,
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar);
 
     ImVec2 wp = ImGui::GetWindowPos();
     ImVec2 ws = ImGui::GetWindowSize();
-    header(wp, ws, attached, status, pc);
+    header(wp, ws, attached, status, dbg.player_count);
 
     ImGui::Dummy(ImVec2(0, 48));
 
@@ -156,16 +265,18 @@ void draw_menu(Config& c, bool& open, bool attached, const char* status, int pc)
         if (tab_button("combat",   g_tab == TAB_COMBAT)) g_tab = TAB_COMBAT;
         if (tab_button("esp",      g_tab == TAB_ESP))    g_tab = TAB_ESP;
         if (tab_button("misc",     g_tab == TAB_MISC))   g_tab = TAB_MISC;
+        if (tab_button("debug",    g_tab == TAB_DEBUG))  g_tab = TAB_DEBUG;
         if (tab_button("configs",  g_tab == TAB_CONFIG)) g_tab = TAB_CONFIG;
     ImGui::EndChild();
 
     ImGui::SameLine();
     ImGui::BeginChild("body", ImVec2(0, 0), true);
         switch (g_tab) {
-            case TAB_COMBAT: tab_combat(c); break;
-            case TAB_ESP:    tab_esp(c);    break;
-            case TAB_MISC:   tab_misc(c);   break;
-            case TAB_CONFIG: tab_config(c); break;
+            case TAB_COMBAT: tab_combat(c);  break;
+            case TAB_ESP:    tab_esp(c);     break;
+            case TAB_MISC:   tab_misc(c);    break;
+            case TAB_DEBUG:  tab_debug(dbg); break;
+            case TAB_CONFIG: tab_config(c);  break;
         }
     ImGui::EndChild();
 

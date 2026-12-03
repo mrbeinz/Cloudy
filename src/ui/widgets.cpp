@@ -1,6 +1,91 @@
 #include "widgets.h"
+#include <Windows.h>
+#include <cstdio>
 
 namespace ui {
+
+std::string vk_name(int vk) {
+    switch (vk) {
+        case 0x00: return "none";
+        case VK_LBUTTON: return "mouse1";
+        case VK_RBUTTON: return "mouse2";
+        case VK_MBUTTON: return "mouse3";
+        case VK_XBUTTON1: return "mouse4";
+        case VK_XBUTTON2: return "mouse5";
+        case VK_BACK:  return "backspace";
+        case VK_TAB:   return "tab";
+        case VK_RETURN:return "enter";
+        case VK_SHIFT: return "shift";
+        case VK_CONTROL:return "ctrl";
+        case VK_MENU:  return "alt";
+        case VK_PAUSE: return "pause";
+        case VK_CAPITAL:return "caps";
+        case VK_ESCAPE:return "esc";
+        case VK_SPACE: return "space";
+        case VK_PRIOR: return "pgup";
+        case VK_NEXT:  return "pgdn";
+        case VK_END:   return "end";
+        case VK_HOME:  return "home";
+        case VK_LEFT:  return "left";
+        case VK_UP:    return "up";
+        case VK_RIGHT: return "right";
+        case VK_DOWN:  return "down";
+        case VK_INSERT:return "insert";
+        case VK_DELETE:return "delete";
+    }
+    if (vk >= '0' && vk <= '9') { char b[2] = {(char)vk, 0}; return b; }
+    if (vk >= 'A' && vk <= 'Z') { char b[2] = {(char)vk, 0}; return b; }
+    if (vk >= VK_F1 && vk <= VK_F24) {
+        char b[8]; std::snprintf(b, sizeof(b), "F%d", vk - VK_F1 + 1); return b;
+    }
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) {
+        char b[8]; std::snprintf(b, sizeof(b), "num%d", vk - VK_NUMPAD0); return b;
+    }
+    char b[8]; std::snprintf(b, sizeof(b), "0x%02X", vk);
+    return b;
+}
+
+bool keybind_capture(const char* label, int* vk, float btn_w) {
+    ImGui::PushID(label);
+    static int listening_id_global = 0;
+    const int my_id = (int)(uintptr_t)vk;  // unique per field address
+
+    char btn[64];
+    if (listening_id_global == my_id)
+        std::snprintf(btn, sizeof(btn), "press any key...");
+    else
+        std::snprintf(btn, sizeof(btn), "%s", vk_name(*vk).c_str());
+
+    ImGui::PushStyleColor(ImGuiCol_Button,
+        listening_id_global == my_id ? IM_COL32(255,220,150,255) : IM_COL32(228,238,250,240));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
+        listening_id_global == my_id ? IM_COL32(255,230,170,255) : IM_COL32(190,215,245,250));
+    bool pressed = ImGui::Button(btn, ImVec2(btn_w, 32));
+    ImGui::PopStyleColor(2);
+    if (pressed) listening_id_global = my_id;
+
+    ImGui::SameLine();
+    ImGui::TextUnformatted(label);
+
+    bool changed = false;
+    if (listening_id_global == my_id) {
+        for (int k = 0x08; k <= 0xFE; ++k) {
+            // skip mouse buttons and modifier-only keys
+            if (k == VK_LBUTTON || k == VK_RBUTTON || k == VK_MBUTTON ||
+                k == VK_XBUTTON1 || k == VK_XBUTTON2) continue;
+            if (GetAsyncKeyState(k) & 0x8000) {
+                *vk = k;
+                listening_id_global = 0;
+                changed = true;
+                break;
+            }
+        }
+    }
+
+    ImGui::PopID();
+    return changed;
+}
+
 
 bool cloud_toggle(const char* label, bool* v) {
     ImGui::PushID(label);

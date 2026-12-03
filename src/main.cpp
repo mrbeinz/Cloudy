@@ -23,8 +23,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     cfg::load("default", cfg);
 
     Attachment att;
-    bool  menu_open    = true;
-    bool  passthrough  = false;
+    bool menu_open   = true;
+    bool passthrough = false;
     o.set_click_through(passthrough);
 
     auto  last    = std::chrono::steady_clock::now();
@@ -32,6 +32,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int   retry_t = 0;
 
     uintptr_t players_svc = 0;
+    int       prev_menu_key = cfg.menu_key;
 
     while (o.pump()) {
         auto now = std::chrono::steady_clock::now();
@@ -39,10 +40,24 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         last = now;
         if (dt > 0.f) fps = 0.9f * fps + 0.1f * (1.f / dt);
 
-        if (GetAsyncKeyState(VK_INSERT) & 1) {
-            menu_open   = !menu_open;
-            passthrough = !menu_open;
-            o.set_click_through(passthrough);
+        // While first-run binding is pending, force menu open + input enabled.
+        if (!cfg.first_run_bound) {
+            if (!menu_open || passthrough) {
+                menu_open   = true;
+                passthrough = false;
+                o.set_click_through(false);
+            }
+        } else {
+            // If user changed the bind in Misc tab, reset edge state (prevents stuck toggle).
+            if (prev_menu_key != cfg.menu_key) {
+                (void)GetAsyncKeyState(cfg.menu_key);
+                prev_menu_key = cfg.menu_key;
+            }
+            if (GetAsyncKeyState(cfg.menu_key) & 1) {
+                menu_open   = !menu_open;
+                passthrough = !menu_open;
+                o.set_click_through(passthrough);
+            }
         }
         if (GetAsyncKeyState(VK_END) & 1) break;
 
@@ -71,15 +86,37 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             }
         }
 
+        // Build debug context for the overlay.
+        ui::DebugCtx dbg;
+        dbg.fake_dm       = att.off.fake_dm;
+        dbg.data_model    = att.off.data_model;
+        dbg.workspace     = att.off.workspace;
+        dbg.camera        = att.off.camera;
+        dbg.visual_engine = att.off.visual_engine;
+        dbg.players_svc   = players_svc;
+        dbg.local_inst    = local.instance;
+        dbg.player_count  = (int)players.size();
+        dbg.local_health  = local.health;
+        dbg.local_max_hp  = local.max_health;
+        dbg.local_pos[0]  = local.position.x;
+        dbg.local_pos[1]  = local.position.y;
+        dbg.local_pos[2]  = local.position.z;
+        dbg.cam_pos[0]    = cam.pos.x;
+        dbg.cam_pos[1]    = cam.pos.y;
+        dbg.cam_pos[2]    = cam.pos.z;
+        dbg.cam_fov       = cam.fov;
+
         o.begin_frame();
         ImDrawList* dl = ImGui::GetWindowDrawList();
 
-        mod::draw_esp(dl, cfg.esp, players, local, cam, (float)o.w, (float)o.h);
-        mod::tick_combat(cfg.combat, players, local, cam, (float)o.w, (float)o.h);
-        mod::draw_combat_overlay(dl, cfg.combat, (float)o.w, (float)o.h);
-        mod::draw_misc(dl, cfg.misc, (float)o.w, (float)o.h, fps);
+        if (cfg.first_run_bound) {
+            mod::draw_esp(dl, cfg.esp, players, local, cam, (float)o.w, (float)o.h);
+            mod::tick_combat(cfg.combat, players, local, cam, (float)o.w, (float)o.h);
+            mod::draw_combat_overlay(dl, cfg.combat, (float)o.w, (float)o.h);
+            mod::draw_misc(dl, cfg.misc, (float)o.w, (float)o.h, fps);
+        }
 
-        ui::draw_menu(cfg, menu_open, att.attached, att.status.c_str(), (int)players.size());
+        ui::draw_menu(cfg, menu_open, att.attached, att.status.c_str(), dbg);
 
         o.end_frame();
     }
