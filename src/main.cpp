@@ -67,10 +67,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             loader::try_attach(att);
             players_svc = 0;
         }
-        if (att.attached && !att.proc.alive()) {
-            att.attached = false;
-            att.status   = "lost process";
-        }
+        // Auto-exit Cloudy when Roblox closes (only after we've successfully
+        // attached at least once this session — lets users launch Cloudy
+        // before Roblox and wait).
+        static bool ever_attached = false;
+        if (att.attached) ever_attached = true;
+        if (ever_attached && att.attached && !att.proc.alive()) break;
 
         std::vector<game::Player> players;
         game::Player              local;
@@ -120,6 +122,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         dbg.cam_pos[2]    = cam.pos.z;
         dbg.cam_fov       = cam.fov;
         dbg.valid         = v;
+        dbg.auto_detected     = off::g_auto.detected;
+        dbg.auto_children_ptr = off::g_auto.children_ptr;
+        dbg.auto_name_ptr     = off::g_auto.name_ptr;
+        dbg.auto_name_off     = off::g_auto.name_offset;
+        dbg.auto_matches      = off::g_auto.match_count;
 
         o.begin_frame();
         ImDrawList* dl = ImGui::GetWindowDrawList();

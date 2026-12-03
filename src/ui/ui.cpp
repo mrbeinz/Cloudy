@@ -207,6 +207,23 @@ static void tab_debug(const DebugCtx& d) {
     ImGui::PopStyleColor();
 
     ImGui::Dummy(ImVec2(0, 10));
+    section_header("auto-detected layout");
+    char ad[192];
+    if (d.auto_detected) {
+        std::snprintf(ad, sizeof(ad),
+            "Children: %s   Name: %s @ 0x%X   matches: %d",
+            d.auto_children_ptr ? "ptr-to-vec" : "embedded",
+            d.auto_name_ptr     ? "pointer"    : "embedded",
+            (unsigned)d.auto_name_off, d.auto_matches);
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(20, 100, 50, 255));
+    } else {
+        std::snprintf(ad, sizeof(ad), "detection found no matches - using defaults");
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(170, 60, 40, 255));
+    }
+    ImGui::TextUnformatted(ad);
+    ImGui::PopStyleColor();
+
+    ImGui::Dummy(ImVec2(0, 10));
     section_header("resolved pointers");
     row_hex("FakeDataModel:", d.fake_dm);
     row_hex("DataModel:",     d.data_model);

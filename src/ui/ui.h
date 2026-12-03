@@ -20,6 +20,13 @@ struct DebugCtx {
     float     cam_pos[3]    = {};
     float     cam_fov       = 0.f;
     Validation valid{};
+
+    // auto-detection summary (copied from off::g_auto)
+    bool      auto_detected  = false;
+    bool      auto_children_ptr = true;
+    bool      auto_name_ptr  = true;
+    uintptr_t auto_name_off  = 0x68;
+    int       auto_matches   = 0;
 };
 
 void draw_menu(Config&         c,

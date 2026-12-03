@@ -29,6 +29,20 @@ struct Resolved {
     uintptr_t local_player   = 0;
 };
 
+// Auto-discovered Instance layout. Probed at resolve() by running every
+// (children-mode, name-mode, name-offset) combo against the live
+// DataModel and counting known service name matches.
+struct AutoDetected {
+    bool      children_ptr   = true;   // true: inst+0x70 holds ptr to vector object
+                                       // false: inst+0x70 is the vector begin directly
+    bool      name_ptr       = true;   // true: inst+name_offset holds ptr to std::string
+                                       // false: inst+name_offset IS the std::string
+    uintptr_t name_offset    = 0x68;
+    int       match_count    = 0;      // how many known services the winner matched
+    bool      detected       = false;  // true only if match_count > 0
+};
+extern AutoDetected g_auto;
+
 namespace instance {
     constexpr uintptr_t name             = 0x0;
     constexpr uintptr_t class_name       = 0x8;
