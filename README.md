@@ -1,6 +1,6 @@
 # Cloudy
 
-Roblox external overlay — read-only, out-of-process, DX11.
+By **mrbeinz** — Roblox external overlay — read-only, out-of-process, DX11.
 
 **Build:** every push to `main` builds `cloudy.exe` on GitHub Actions (Windows runner, MSVC 2022 x64, vcpkg). Download the latest from the Actions tab → latest green run → Artifacts.
 

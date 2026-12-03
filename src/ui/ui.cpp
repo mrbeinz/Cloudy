@@ -47,7 +47,7 @@ static void header(ImVec2 pos, ImVec2 sz, bool attached, const char* status, int
     dl->AddText(ImVec2(pos.x + 68, pos.y + 14),
         IM_COL32(25, 45, 90, 255), "Cloudy");
     dl->AddText(ImVec2(pos.x + 68, pos.y + 36),
-        IM_COL32(70, 100, 150, 220), "roblox overlay  \xc2\xb7  by olivia");
+        IM_COL32(70, 100, 150, 220), "roblox overlay  \xc2\xb7  by mrbeinz");
 
     char buf[96];
     std::snprintf(buf, sizeof(buf), "%s  \xc2\xb7  %d players", status, pc);
@@ -279,7 +279,7 @@ static void first_run_window(Config& c) {
     dl->AddText(ImVec2(wp.x + 66, wp.y + 16),
         IM_COL32(25, 45, 90, 255), "Welcome to Cloudy");
     dl->AddText(ImVec2(wp.x + 66, wp.y + 40),
-        IM_COL32(70, 100, 150, 230), "first-time setup \xc2\xb7 one step");
+        IM_COL32(70, 100, 150, 230), "by mrbeinz \xc2\xb7 first-time setup \xc2\xb7 one step");
 
     ImGui::Dummy(ImVec2(0, 56));
     ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 110, 255));

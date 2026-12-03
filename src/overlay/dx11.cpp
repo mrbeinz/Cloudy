@@ -38,14 +38,17 @@ bool Overlay::init() {
     SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
     ShowWindow(hwnd, SW_SHOW);
 
+    // Classic DISCARD swap effect (BLT model) — required for WS_EX_LAYERED
+    // overlays. FLIP_DISCARD makes DWM treat the surface as opaque, blacking
+    // out the game underneath.
     DXGI_SWAP_CHAIN_DESC sd{};
-    sd.BufferCount                        = 2;
+    sd.BufferCount                        = 1;
     sd.BufferDesc.Format                  = DXGI_FORMAT_R8G8B8A8_UNORM;
     sd.BufferUsage                        = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     sd.OutputWindow                       = hwnd;
     sd.SampleDesc.Count                   = 1;
     sd.Windowed                           = TRUE;
-    sd.SwapEffect                         = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    sd.SwapEffect                         = DXGI_SWAP_EFFECT_DISCARD;
 
     D3D_FEATURE_LEVEL want[] = { D3D_FEATURE_LEVEL_11_0 };
     D3D_FEATURE_LEVEL got{};
