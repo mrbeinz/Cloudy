@@ -2,18 +2,21 @@
 
 namespace game {
 
+// Instance name lives at NameContainer (0x68) as an embedded std::string
+// (MSVC SSO layout — short strings inline in the 16-byte buffer, long
+// strings as a heap pointer with size at +0x10). The dumpers' Name=0x0
+// field was wrong; 0x0 is the vtable slot on this build.
 std::string read_name(const mem::Process& p, uintptr_t inst) {
     if (!inst) return {};
-    uintptr_t name_str = p.read<uintptr_t>(inst + off::instance::name);
-    return p.read_roblox_string(name_str);
+    return p.read_roblox_string(inst + off::instance::name_container);
 }
 
 std::string read_class(const mem::Process& p, uintptr_t inst) {
     if (!inst) return {};
     uintptr_t desc = p.read<uintptr_t>(inst + off::instance::class_descriptor);
     if (!desc) return {};
-    uintptr_t name_str = p.read<uintptr_t>(desc + off::instance::class_name);
-    return p.read_roblox_string(name_str);
+    // ClassName is an embedded std::string on the ClassDescriptor at 0x8.
+    return p.read_roblox_string(desc + off::instance::class_name);
 }
 
 std::vector<uintptr_t> children(const mem::Process& p, uintptr_t inst) {

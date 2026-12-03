@@ -33,8 +33,11 @@ static Player snapshot_one(const mem::Process& p, uintptr_t inst) {
 std::vector<Player> snapshot_players(const mem::Process& p, uintptr_t players_svc) {
     std::vector<Player> out;
     if (!players_svc) return out;
+    // Children of the Players service are exclusively Player instances by
+    // design. Skip the class-string filter so this works even if class
+    // name reading is off on a given build.
     for (auto c : children(p, players_svc)) {
-        if (read_class(p, c) == "Player") out.push_back(snapshot_one(p, c));
+        out.push_back(snapshot_one(p, c));
     }
     return out;
 }

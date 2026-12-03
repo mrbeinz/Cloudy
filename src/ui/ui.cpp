@@ -153,7 +153,7 @@ static void tab_misc(Config& c) {
 static void row_hex(const char* label, uintptr_t v) {
     char buf[64];
     if (v) std::snprintf(buf, sizeof(buf), "0x%016llX", (unsigned long long)v);
-    else   std::snprintf(buf, sizeof(buf), "(zero — resolve failed)");
+    else   std::snprintf(buf, sizeof(buf), "(zero - resolve failed)");
     ImGui::TextUnformatted(label);
     ImGui::SameLine(190);
     ImU32 col = v ? IM_COL32(20, 100, 50, 255) : IM_COL32(170, 40, 40, 255);
@@ -229,7 +229,7 @@ static void tab_debug(const DebugCtx& d) {
     ImGui::TextUnformatted("Camera FOV:"); ImGui::SameLine(190); ImGui::TextUnformatted(buf);
 
     ImGui::Dummy(ImVec2(0, 10));
-    help_text("If a pointer reads zero in-game, the matching offset is stale — "
+    help_text("If a pointer reads zero in-game, the matching offset is stale - "
               "paste these values back to your builder and the single field gets "
               "patched. Everything green = Cloudy is reading Roblox cleanly.");
 }

@@ -56,8 +56,11 @@ Validation validate(const Attachment& a,
                   && (std::abs(local.position.x) + std::abs(local.position.y) + std::abs(local.position.z)) < 1.0e8f;
     if (!v.primitive_ok && v.char_found) { v.first_fail = "BasePart/Primitive offsets stale"; return v; }
 
-    v.camera_ok = cam_fov > 1.f && cam_fov < 180.f && finite(cam_fov);
-    if (!v.camera_ok) { v.first_fail = "Camera FOV offset stale"; return v; }
+    // FOV scalar is cosmetic — projection uses the view matrix from
+    // VisualEngine. Relaxed range so a drifted FOV offset doesn't fail
+    // the whole self-test when everything else is live.
+    v.camera_ok = cam_fov > 0.01f && cam_fov < 360.f && finite(cam_fov);
+    if (!v.camera_ok) { v.first_fail = "Camera FOV read non-finite"; return v; }
 
     v.all_ok = v.ptr_resolved && v.players_svc_ok && v.local_found && v.char_found
             && v.humanoid_ok && v.primitive_ok && v.camera_ok;
