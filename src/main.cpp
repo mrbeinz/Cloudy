@@ -88,6 +88,25 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             if (att.off.camera) {
                 cam = game::read_camera(att.proc, att.off.camera, att.off.visual_engine);
             }
+
+            // Deferred probes — each runs once when its target is first available.
+            // Fields update g_auto; subsequent snapshot frames pick them up.
+            if (att.off.camera && !off::g_auto.camera_fov_probed) {
+                off::probe_camera_fields(att.proc, att.off.camera);
+            }
+            if (local.instance && !off::g_auto.player_probed) {
+                off::probe_player_fields(att.proc, local.instance);
+            }
+            if (local.character && !off::g_auto.model_probed) {
+                off::probe_model_fields(att.proc, local.character);
+            }
+            if (local.humanoid && !off::g_auto.humanoid_probed) {
+                off::probe_humanoid_fields(att.proc, local.humanoid);
+            }
+            if (local.root_part && !off::g_auto.primitive_probed && att.off.camera) {
+                off::probe_primitive_fields(att.proc, local.root_part,
+                                            cam.pos.x, cam.pos.y, cam.pos.z);
+            }
         }
 
         // Run self-test every frame — it's cheap and gives live feedback.
@@ -104,6 +123,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         }
 
         ui::DebugCtx dbg;
+        dbg.fps           = fps;
         dbg.fake_dm       = att.off.fake_dm;
         dbg.data_model    = att.off.data_model;
         dbg.workspace     = att.off.workspace;
@@ -127,6 +147,19 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         dbg.auto_name_ptr     = off::g_auto.name_ptr;
         dbg.auto_name_off     = off::g_auto.name_offset;
         dbg.auto_matches      = off::g_auto.match_count;
+        dbg.probed_player_character = off::g_auto.player_character;
+        dbg.probed_player_team      = off::g_auto.player_team;
+        dbg.probed_model_primary    = off::g_auto.model_primary_part;
+        dbg.probed_humanoid_health  = off::g_auto.humanoid_health;
+        dbg.probed_humanoid_max_hp  = off::g_auto.humanoid_max_hp;
+        dbg.probed_part_primitive   = off::g_auto.part_primitive;
+        dbg.probed_primitive_pos    = off::g_auto.primitive_position;
+        dbg.probed_camera_fov       = off::g_auto.camera_fov;
+        dbg.probe_player_done       = off::g_auto.player_probed;
+        dbg.probe_model_done        = off::g_auto.model_probed;
+        dbg.probe_humanoid_done     = off::g_auto.humanoid_probed;
+        dbg.probe_primitive_done    = off::g_auto.primitive_probed;
+        dbg.probe_camera_done       = off::g_auto.camera_fov_probed;
 
         o.begin_frame();
         ImDrawList* dl = ImGui::GetWindowDrawList();

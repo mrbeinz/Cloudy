@@ -34,9 +34,9 @@ static float jitter(uint32_t& s, float px) {
 static game::Vec3 read_bone_pos(const mem::Process& p, uintptr_t part) {
     game::Vec3 v{};
     if (!part) return v;
-    uintptr_t prim = p.read<uintptr_t>(part + off::part::primitive);
+    uintptr_t prim = p.read<uintptr_t>(part + off::g_auto.part_primitive);
     if (!prim) return v;
-    p.read_raw(prim + off::primitive::position, &v, sizeof(game::Vec3));
+    p.read_raw(prim + off::g_auto.primitive_position, &v, sizeof(game::Vec3));
     return v;
 }
 

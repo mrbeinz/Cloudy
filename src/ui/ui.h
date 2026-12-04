@@ -6,6 +6,7 @@
 namespace ui {
 
 struct DebugCtx {
+    float     fps           = 0.f;
     uintptr_t fake_dm       = 0;
     uintptr_t data_model    = 0;
     uintptr_t workspace     = 0;
@@ -27,6 +28,21 @@ struct DebugCtx {
     bool      auto_name_ptr  = true;
     uintptr_t auto_name_off  = 0x68;
     int       auto_matches   = 0;
+
+    // probed entity offsets
+    uintptr_t probed_player_character  = 0x2C0;
+    uintptr_t probed_player_team       = 0x300;
+    uintptr_t probed_model_primary     = 0x248;
+    uintptr_t probed_humanoid_health   = 0x184;
+    uintptr_t probed_humanoid_max_hp   = 0x1A0;
+    uintptr_t probed_part_primitive    = 0x178;
+    uintptr_t probed_primitive_pos     = 0xD4;
+    uintptr_t probed_camera_fov        = 0x128;
+    bool      probe_player_done        = false;
+    bool      probe_model_done         = false;
+    bool      probe_humanoid_done      = false;
+    bool      probe_primitive_done     = false;
+    bool      probe_camera_done        = false;
 };
 
 void draw_menu(Config&         c,

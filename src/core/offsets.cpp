@@ -109,6 +109,137 @@ static void probe_data_model(const mem::Process& p, uintptr_t dm) {
     }
 }
 
+// ---------- deferred probes ----------
+
+static bool looks_like_heap_ptr(uintptr_t v) {
+    // rough user-space heap range check — skip obvious non-pointers
+    return v >= 0x10000 && v < 0x7FFFFFFFFFFFULL;
+}
+
+static bool finite_float(float v) {
+    return v == v && v > -1e10f && v < 1e10f;
+}
+
+void probe_player_fields(const mem::Process& p, uintptr_t lp) {
+    if (!lp || g_auto.player_probed) return;
+    // Character: a uintptr_t field somewhere in Player struct that points to
+    // a valid Model instance (its name container should be readable).
+    const uintptr_t char_candidates[] = { 0x2C0, 0x2B8, 0x2C8, 0x2D0, 0x2B0, 0x2A8, 0x60, 0x58 };
+    for (uintptr_t off : char_candidates) {
+        uintptr_t c = p.read<uintptr_t>(lp + off);
+        if (!looks_like_heap_ptr(c)) continue;
+        // sanity: read a name container pointer via detected name-access
+        uintptr_t name_slot = c + g_auto.name_offset;
+        uintptr_t str_ptr = g_auto.name_ptr ? p.read<uintptr_t>(name_slot) : name_slot;
+        if (!looks_like_heap_ptr(str_ptr)) continue;
+        g_auto.player_character = off;
+        g_auto.player_probed    = true;
+        break;
+    }
+    // Team: ptr (nullable). Try common offsets, accept 0 or a valid pointer.
+    const uintptr_t team_candidates[] = { 0x300, 0x2F8, 0x2F0, 0x308, 0x310, 0x4F0 };
+    for (uintptr_t off : team_candidates) {
+        uintptr_t t = p.read<uintptr_t>(lp + off);
+        if (t == 0 || looks_like_heap_ptr(t)) { g_auto.player_team = off; break; }
+    }
+}
+
+void probe_model_fields(const mem::Process& p, uintptr_t character) {
+    if (!character || g_auto.model_probed) return;
+    const uintptr_t pp_candidates[] = { 0x248, 0x240, 0x250, 0x258, 0x238, 0x260 };
+    for (uintptr_t off : pp_candidates) {
+        uintptr_t pp = p.read<uintptr_t>(character + off);
+        if (!looks_like_heap_ptr(pp)) continue;
+        // sanity: should look like an Instance (readable name slot)
+        uintptr_t name_slot = pp + g_auto.name_offset;
+        uintptr_t str_ptr = g_auto.name_ptr ? p.read<uintptr_t>(name_slot) : name_slot;
+        if (looks_like_heap_ptr(str_ptr)) {
+            g_auto.model_primary_part = off;
+            g_auto.model_probed = true;
+            break;
+        }
+    }
+    if (!g_auto.model_probed) g_auto.model_probed = true; // accept default
+}
+
+void probe_humanoid_fields(const mem::Process& p, uintptr_t h) {
+    if (!h || g_auto.humanoid_probed) return;
+    // Scan 0x100..0x200 for a float pair (health, max_health) where
+    // 0 <= health <= max_health <= 10000 and both finite. Pick the pair
+    // where max_health is a round-ish default (100, 500, 1000).
+    uintptr_t best_h = 0, best_m = 0;
+    float     best_score = -1.f;
+    for (uintptr_t off = 0x100; off <= 0x1F0; off += 4) {
+        float hv = p.read<float>(h + off);
+        if (!finite_float(hv) || hv < 0.f || hv > 10000.f) continue;
+        for (unsigned gap : { 0x4u, 0x8u, 0xCu, 0x10u, 0x14u, 0x18u, 0x1Cu, 0x20u, 0x24u, 0x28u }) {
+            float mv = p.read<float>(h + off + gap);
+            if (!finite_float(mv) || mv <= 0.f || mv > 10000.f) continue;
+            if (hv > mv) continue;
+            // score: favor max_health near common defaults, favor non-zero health
+            float score = 1.f;
+            if (mv >= 100.f - 1 && mv <= 100.f + 1) score += 5.f;
+            if (mv >= 500.f - 1 && mv <= 500.f + 1) score += 3.f;
+            if (mv >= 1000.f - 1 && mv <= 1000.f + 1) score += 3.f;
+            if (hv > 0.f) score += 2.f;
+            if (score > best_score) {
+                best_score = score;
+                best_h = off;
+                best_m = off + gap;
+            }
+        }
+    }
+    if (best_score > 0.f) {
+        g_auto.humanoid_health = best_h;
+        g_auto.humanoid_max_hp = best_m;
+    }
+    g_auto.humanoid_probed = true;
+}
+
+void probe_primitive_fields(const mem::Process& p, uintptr_t base_part,
+                            float cam_x, float cam_y, float cam_z) {
+    if (!base_part || g_auto.primitive_probed) return;
+    // Find Primitive pointer offset on BasePart, then find Position offset on Primitive.
+    // Position should be a Vec3 within ~200 studs of the camera (local player is near camera).
+    const uintptr_t prim_candidates[] = { 0x178, 0x180, 0x170, 0x188, 0x168 };
+    const uintptr_t pos_candidates[]  = { 0xD4, 0xC0, 0xCC, 0xE0, 0xE8, 0xF0 };
+    for (uintptr_t po : prim_candidates) {
+        uintptr_t prim = p.read<uintptr_t>(base_part + po);
+        if (!looks_like_heap_ptr(prim)) continue;
+        for (uintptr_t qo : pos_candidates) {
+            float x = p.read<float>(prim + qo);
+            float y = p.read<float>(prim + qo + 4);
+            float z = p.read<float>(prim + qo + 8);
+            if (!finite_float(x) || !finite_float(y) || !finite_float(z)) continue;
+            float dx = x - cam_x, dy = y - cam_y, dz = z - cam_z;
+            float d2 = dx*dx + dy*dy + dz*dz;
+            // within ~500 studs of camera — local player is near their view
+            if (d2 < 500.f * 500.f) {
+                g_auto.part_primitive     = po;
+                g_auto.primitive_position = qo;
+                // Velocity is typically right after position
+                g_auto.primitive_velocity = qo + 0xC;
+                g_auto.primitive_probed   = true;
+                return;
+            }
+        }
+    }
+    g_auto.primitive_probed = true; // accept defaults if nothing matched
+}
+
+void probe_camera_fields(const mem::Process& p, uintptr_t cam) {
+    if (!cam || g_auto.camera_fov_probed) return;
+    // FOV scan — pick first float in [20, 120] (typical ranges 50-90).
+    for (uintptr_t off = 0x120; off <= 0x140; off += 4) {
+        float v = p.read<float>(cam + off);
+        if (finite_float(v) && v > 20.f && v < 120.f) {
+            g_auto.camera_fov = off;
+            break;
+        }
+    }
+    g_auto.camera_fov_probed = true;
+}
+
 bool resolve(mem::Process& p, Resolved& out) {
     uintptr_t base = p.module_base(L"RobloxPlayerBeta.exe");
     if (!base) return false;

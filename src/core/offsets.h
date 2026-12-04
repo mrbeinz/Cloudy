@@ -29,19 +29,46 @@ struct Resolved {
     uintptr_t local_player   = 0;
 };
 
-// Auto-discovered Instance layout. Probed at resolve() by running every
-// (children-mode, name-mode, name-offset) combo against the live
-// DataModel and counting known service name matches.
+// Auto-discovered layout. Probed at resolve() + deferred probes once the
+// LocalPlayer / Character / Humanoid / Primitive / Camera resolve.
 struct AutoDetected {
-    bool      children_ptr   = true;   // true: inst+0x70 holds ptr to vector object
-                                       // false: inst+0x70 is the vector begin directly
-    bool      name_ptr       = true;   // true: inst+name_offset holds ptr to std::string
-                                       // false: inst+name_offset IS the std::string
-    uintptr_t name_offset    = 0x68;
-    int       match_count    = 0;      // how many known services the winner matched
-    bool      detected       = false;  // true only if match_count > 0
+    // ---- Instance layout (probed in resolve()) ----
+    bool      children_ptr    = true;
+    bool      name_ptr        = true;
+    uintptr_t name_offset     = 0x68;
+    int       match_count     = 0;
+    bool      detected        = false;
+
+    // ---- Entity fields (probed deferred) ----
+    uintptr_t player_character   = 0x2C0;
+    uintptr_t player_team        = 0x300;
+    uintptr_t model_primary_part = 0x248;
+    uintptr_t humanoid_health    = 0x184;
+    uintptr_t humanoid_max_hp    = 0x1A0;
+    uintptr_t part_primitive     = 0x178;
+    uintptr_t primitive_position = 0xD4;
+    uintptr_t primitive_velocity = 0xE0;
+    uintptr_t camera_fov         = 0x128;
+
+    bool player_probed      = false;
+    bool model_probed       = false;
+    bool humanoid_probed    = false;
+    bool primitive_probed   = false;
+    bool camera_fov_probed  = false;
+
+    bool all_entity_probed() const {
+        return player_probed && model_probed && humanoid_probed
+            && primitive_probed && camera_fov_probed;
+    }
 };
 extern AutoDetected g_auto;
+
+// Deferred probes — called from main loop as live objects become available.
+void probe_player_fields  (const mem::Process& p, uintptr_t local_player);
+void probe_model_fields   (const mem::Process& p, uintptr_t character);
+void probe_humanoid_fields(const mem::Process& p, uintptr_t humanoid);
+void probe_primitive_fields(const mem::Process& p, uintptr_t base_part, float cam_x, float cam_y, float cam_z);
+void probe_camera_fields  (const mem::Process& p, uintptr_t camera);
 
 namespace instance {
     constexpr uintptr_t name             = 0x0;

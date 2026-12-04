@@ -39,18 +39,58 @@ static void sky_banner(ImDrawList* dl, ImVec2 pos, float width, float height) {
     drift(11.f,  60.f, height * 0.25f, 12.f, 150);
 }
 
-static void header(ImVec2 pos, ImVec2 sz, bool attached, const char* status, int pc) {
+static void info_chip(ImDrawList* dl, ImVec2 pos, const char* label, const char* value, ImU32 accent) {
+    auto lts = ImGui::CalcTextSize(label);
+    auto vts = ImGui::CalcTextSize(value);
+    float w = lts.x + vts.x + 24.f;
+    float h = 22.f;
+    ImVec2 br(pos.x + w, pos.y + h);
+    dl->AddRectFilled(pos, br, IM_COL32(255, 255, 255, 220), 6.f);
+    dl->AddRect     (pos, br, IM_COL32(140, 180, 230, 150), 6.f, 0, 1.f);
+    // accent dot
+    dl->AddCircleFilled(ImVec2(pos.x + 8, pos.y + h*0.5f), 3.f, accent, 16);
+    dl->AddText(ImVec2(pos.x + 15, pos.y + 4),
+        IM_COL32(100, 120, 150, 255), label);
+    dl->AddText(ImVec2(pos.x + 15 + lts.x + 4, pos.y + 4),
+        IM_COL32(20, 40, 80, 255), value);
+}
+
+static void header(ImVec2 pos, ImVec2 sz, bool attached, const char* status, const DebugCtx& dbg) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    sky_banner(dl, pos, sz.x, 60.f);
+    sky_banner(dl, pos, sz.x, 72.f);
 
     draw_cloud(dl, ImVec2(pos.x + 36, pos.y + 30), 14.f, IM_COL32(255,255,255,235));
-    dl->AddText(ImVec2(pos.x + 68, pos.y + 14),
+    dl->AddText(ImVec2(pos.x + 68, pos.y + 12),
         IM_COL32(25, 45, 90, 255), "Cloudy");
-    dl->AddText(ImVec2(pos.x + 68, pos.y + 36),
+    dl->AddText(ImVec2(pos.x + 68, pos.y + 32),
         IM_COL32(70, 100, 150, 220), "roblox overlay  \xc2\xb7  by mrbeinz");
 
+    // live info chips row (bottom of the header strip)
+    char fps_v[16], pl_v[16], hp_v[32];
+    std::snprintf(fps_v, sizeof(fps_v), "%.0f", dbg.fps);
+    std::snprintf(pl_v,  sizeof(pl_v),  "%d",   dbg.player_count);
+    std::snprintf(hp_v,  sizeof(hp_v),  "%.0f / %.0f", dbg.local_health, dbg.local_max_hp);
+
+    float chip_y = pos.y + sz.y /* viewport */;
+    // place chips UNDER the banner
+    chip_y = pos.y + 84.f;
+    float chip_x = pos.x + 20.f;
+    ImVec2 c1(chip_x,          chip_y);
+    info_chip(dl, c1, "FPS",     fps_v, IM_COL32(120,180,245,255));
+    auto lts1 = ImGui::CalcTextSize("FPS") ;
+    auto vts1 = ImGui::CalcTextSize(fps_v);
+    chip_x += lts1.x + vts1.x + 24.f + 8.f;
+    ImVec2 c2(chip_x,          chip_y);
+    info_chip(dl, c2, "Players", pl_v,  IM_COL32(170,210,250,255));
+    auto lts2 = ImGui::CalcTextSize("Players");
+    auto vts2 = ImGui::CalcTextSize(pl_v);
+    chip_x += lts2.x + vts2.x + 24.f + 8.f;
+    ImVec2 c3(chip_x,          chip_y);
+    info_chip(dl, c3, "HP",      hp_v,  IM_COL32(90,200,140,255));
+
+    // status pill
     char buf[96];
-    std::snprintf(buf, sizeof(buf), "%s  \xc2\xb7  %d players", status, pc);
+    std::snprintf(buf, sizeof(buf), "%s", status);
     ImU32 pill_a = attached ? IM_COL32(170, 230, 190, 255) : IM_COL32(250, 200, 200, 255);
     ImU32 pill_b = attached ? IM_COL32(120, 200, 150, 255) : IM_COL32(240, 160, 160, 255);
     ImU32 pill_t = attached ? IM_COL32( 20,  70,  40, 255) : IM_COL32( 90,  25,  25, 255);
@@ -207,6 +247,26 @@ static void tab_debug(const DebugCtx& d) {
     ImGui::PopStyleColor();
 
     ImGui::Dummy(ImVec2(0, 10));
+    section_header("probed entity offsets");
+    auto probe_row = [](const char* label, uintptr_t v, bool done){
+        ImU32 col = done ? IM_COL32(20, 100, 50, 255) : IM_COL32(170, 60, 40, 255);
+        const char* mark = done ? "[PROBED]" : "[pending]";
+        ImGui::PushStyleColor(ImGuiCol_Text, col);
+        ImGui::TextUnformatted(mark);
+        ImGui::PopStyleColor();
+        ImGui::SameLine(95);
+        ImGui::Text("%s = 0x%03X", label, (unsigned)v);
+    };
+    probe_row("Player.Character",     d.probed_player_character, d.probe_player_done);
+    probe_row("Player.Team",          d.probed_player_team,      d.probe_player_done);
+    probe_row("Model.PrimaryPart",    d.probed_model_primary,    d.probe_model_done);
+    probe_row("Humanoid.Health",      d.probed_humanoid_health,  d.probe_humanoid_done);
+    probe_row("Humanoid.MaxHealth",   d.probed_humanoid_max_hp,  d.probe_humanoid_done);
+    probe_row("BasePart.Primitive",   d.probed_part_primitive,   d.probe_primitive_done);
+    probe_row("Primitive.Position",   d.probed_primitive_pos,    d.probe_primitive_done);
+    probe_row("Camera.FOV",           d.probed_camera_fov,       d.probe_camera_done);
+
+    ImGui::Dummy(ImVec2(0, 10));
     section_header("auto-detected layout");
     char ad[192];
     if (d.auto_detected) {
@@ -329,15 +389,16 @@ void draw_menu(Config& c, bool& open, bool attached, const char* status, const D
     }
     if (!open) return;
 
-    ImGui::SetNextWindowSize(ImVec2(760, 500), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(920, 580), ImGuiCond_FirstUseEver);
     ImGui::Begin("##cloudy_main", &open,
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar);
 
     ImVec2 wp = ImGui::GetWindowPos();
     ImVec2 ws = ImGui::GetWindowSize();
-    header(wp, ws, attached, status, dbg.player_count);
+    header(wp, ws, attached, status, dbg);
 
-    ImGui::Dummy(ImVec2(0, 48));
+    // room for the header + chips row
+    ImGui::Dummy(ImVec2(0, 96));
 
     ImGui::BeginChild("tabs", ImVec2(160, 0), false);
         if (tab_button("combat",   g_tab == TAB_COMBAT)) g_tab = TAB_COMBAT;
