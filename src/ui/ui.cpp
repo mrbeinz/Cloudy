@@ -12,6 +12,8 @@ enum Tab { TAB_COMBAT, TAB_ESP, TAB_MISC, TAB_DEBUG, TAB_CONFIG };
 static int  g_tab = TAB_COMBAT;
 static char g_profile[64] = "default";
 
+// ---------- small helpers ----------
+
 static void draw_cloud(ImDrawList* dl, ImVec2 c, float s, ImU32 col) {
     dl->AddCircleFilled(ImVec2(c.x - s*0.6f, c.y + s*0.1f),  s*0.45f, col, 24);
     dl->AddCircleFilled(ImVec2(c.x,          c.y - s*0.1f),  s*0.55f, col, 24);
@@ -42,51 +44,44 @@ static void sky_banner(ImDrawList* dl, ImVec2 pos, float width, float height) {
 static void info_chip(ImDrawList* dl, ImVec2 pos, const char* label, const char* value, ImU32 accent) {
     auto lts = ImGui::CalcTextSize(label);
     auto vts = ImGui::CalcTextSize(value);
-    float w = lts.x + vts.x + 24.f;
+    float w = lts.x + vts.x + 28.f;
     float h = 22.f;
     ImVec2 br(pos.x + w, pos.y + h);
-    dl->AddRectFilled(pos, br, IM_COL32(255, 255, 255, 220), 6.f);
+    dl->AddRectFilled(pos, br, IM_COL32(255, 255, 255, 230), 6.f);
     dl->AddRect     (pos, br, IM_COL32(140, 180, 230, 150), 6.f, 0, 1.f);
-    // accent dot
-    dl->AddCircleFilled(ImVec2(pos.x + 8, pos.y + h*0.5f), 3.f, accent, 16);
-    dl->AddText(ImVec2(pos.x + 15, pos.y + 4),
-        IM_COL32(100, 120, 150, 255), label);
-    dl->AddText(ImVec2(pos.x + 15 + lts.x + 4, pos.y + 4),
+    dl->AddCircleFilled(ImVec2(pos.x + 10, pos.y + h*0.5f), 3.f, accent, 16);
+    dl->AddText(ImVec2(pos.x + 18, pos.y + 4),
+        IM_COL32(100, 125, 160, 255), label);
+    dl->AddText(ImVec2(pos.x + 18 + lts.x + 6, pos.y + 4),
         IM_COL32(20, 40, 80, 255), value);
 }
 
 static void header(ImVec2 pos, ImVec2 sz, bool attached, const char* status, const DebugCtx& dbg) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    sky_banner(dl, pos, sz.x, 72.f);
+    sky_banner(dl, pos, sz.x, 76.f);
 
-    draw_cloud(dl, ImVec2(pos.x + 36, pos.y + 30), 14.f, IM_COL32(255,255,255,235));
-    dl->AddText(ImVec2(pos.x + 68, pos.y + 12),
+    draw_cloud(dl, ImVec2(pos.x + 36, pos.y + 32), 14.f, IM_COL32(255,255,255,235));
+    dl->AddText(ImVec2(pos.x + 68, pos.y + 14),
         IM_COL32(25, 45, 90, 255), "Cloudy");
-    dl->AddText(ImVec2(pos.x + 68, pos.y + 32),
+    dl->AddText(ImVec2(pos.x + 68, pos.y + 34),
         IM_COL32(70, 100, 150, 220), "roblox overlay  \xc2\xb7  by mrbeinz");
 
-    // live info chips row (bottom of the header strip)
+    // live info chips row
     char fps_v[16], pl_v[16], hp_v[32];
     std::snprintf(fps_v, sizeof(fps_v), "%.0f", dbg.fps);
     std::snprintf(pl_v,  sizeof(pl_v),  "%d",   dbg.player_count);
     std::snprintf(hp_v,  sizeof(hp_v),  "%.0f / %.0f", dbg.local_health, dbg.local_max_hp);
 
-    float chip_y = pos.y + sz.y /* viewport */;
-    // place chips UNDER the banner
-    chip_y = pos.y + 84.f;
-    float chip_x = pos.x + 20.f;
-    ImVec2 c1(chip_x,          chip_y);
-    info_chip(dl, c1, "FPS",     fps_v, IM_COL32(120,180,245,255));
-    auto lts1 = ImGui::CalcTextSize("FPS") ;
-    auto vts1 = ImGui::CalcTextSize(fps_v);
-    chip_x += lts1.x + vts1.x + 24.f + 8.f;
-    ImVec2 c2(chip_x,          chip_y);
-    info_chip(dl, c2, "Players", pl_v,  IM_COL32(170,210,250,255));
-    auto lts2 = ImGui::CalcTextSize("Players");
-    auto vts2 = ImGui::CalcTextSize(pl_v);
-    chip_x += lts2.x + vts2.x + 24.f + 8.f;
-    ImVec2 c3(chip_x,          chip_y);
-    info_chip(dl, c3, "HP",      hp_v,  IM_COL32(90,200,140,255));
+    float chip_x = pos.x + 220.f;
+    float chip_y = pos.y + 26.f;
+
+    info_chip(dl, ImVec2(chip_x, chip_y), "FPS", fps_v, IM_COL32(120,180,245,255));
+    auto l1 = ImGui::CalcTextSize("FPS");  auto v1 = ImGui::CalcTextSize(fps_v);
+    chip_x += l1.x + v1.x + 28.f + 8.f;
+    info_chip(dl, ImVec2(chip_x, chip_y), "Players", pl_v, IM_COL32(170,210,250,255));
+    auto l2 = ImGui::CalcTextSize("Players"); auto v2 = ImGui::CalcTextSize(pl_v);
+    chip_x += l2.x + v2.x + 28.f + 8.f;
+    info_chip(dl, ImVec2(chip_x, chip_y), "HP", hp_v, IM_COL32(90, 200, 140, 255));
 
     // status pill
     char buf[96];
@@ -95,98 +90,119 @@ static void header(ImVec2 pos, ImVec2 sz, bool attached, const char* status, con
     ImU32 pill_b = attached ? IM_COL32(120, 200, 150, 255) : IM_COL32(240, 160, 160, 255);
     ImU32 pill_t = attached ? IM_COL32( 20,  70,  40, 255) : IM_COL32( 90,  25,  25, 255);
     auto ts = ImGui::CalcTextSize(buf);
-    ImVec2 pt(pos.x + sz.x - ts.x - 32, pos.y + 22);
-    ImVec2 pb(pos.x + sz.x - 14,        pos.y + 46);
+    ImVec2 pt(pos.x + sz.x - ts.x - 32, pos.y + 54);
+    ImVec2 pb(pos.x + sz.x - 14,        pos.y + 54 + ts.y + 10);
     dl->AddRectFilledMultiColor(pt, pb, pill_a, pill_b, pill_b, pill_a);
-    dl->AddText(ImVec2(pt.x + 10, pt.y + 4), pill_t, buf);
+    dl->AddText(ImVec2(pt.x + 10, pt.y + 5), pill_t, buf);
 }
 
+// ---------- tabs rendered as card stacks ----------
+
 static void tab_combat(Config& c) {
-    section_header("aim engine");
-    cloud_toggle("enable",                   &c.combat.enabled);
-    cloud_toggle("hold key (off = toggle)",  &c.combat.hold_key);
-    keybind_capture("aim keybind",           &c.combat.keybind,  140.f, true);
-    keybind_capture("fire keybind",          &c.combat.fire_key, 140.f, true);
-    cloud_toggle("only when firing",         &c.combat.only_when_firing);
-    cloud_slider("fov",       &c.combat.fov,    10.f, 500.f, "%.0f");
-    cloud_slider("smoothing", &c.combat.smooth,  1.f,  25.f, "%.2f");
-
+    card_begin("Aim Engine", "Hold your keybind to engage. FOV picks targets inside the circle.");
+    pill_toggle   ("Enable",                  &c.combat.enabled);
+    pill_toggle   ("Hold key (off = toggle)", &c.combat.hold_key);
+    labeled_kbd   ("Aim keybind",             &c.combat.keybind,  true);
+    labeled_slider("FOV",                     &c.combat.fov,    10.f, 500.f, "%.0f");
+    labeled_slider("Smoothing",               &c.combat.smooth,  1.f,  25.f);
     const char* curves[] = { "linear", "ease-out" };
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(222, 234, 250, 240));
-    ImGui::Combo("smoothing curve", &c.combat.smoothing_curve, curves, 2);
-    ImGui::PopStyleColor();
-
+    labeled_combo ("Smoothing curve",         &c.combat.smoothing_curve, curves, 2);
     const char* bones[] = { "root", "head", "torso", "nearest" };
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(222, 234, 250, 240));
-    ImGui::Combo("bone priority", &c.combat.bone, bones, 4);
-    ImGui::PopStyleColor();
+    labeled_combo ("Bone priority",           &c.combat.bone,            bones,  4);
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 6));
-    section_header("aimlock");
-    cloud_toggle("stick to target",       &c.combat.aimlock);
-    cloud_toggle("auto-reset on kill",    &c.combat.auto_reset_on_kill);
-    cloud_toggle("team check",            &c.combat.team_check);
+    card_begin("Aim Lock", "Hold a single target until dead or out of FOV.");
+    pill_toggle("Stick to target",     &c.combat.aimlock);
+    pill_toggle("Auto-reset on kill",  &c.combat.auto_reset_on_kill);
+    pill_toggle("Team check",          &c.combat.team_check);
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 6));
-    section_header("humanization");
-    cloud_toggle("enable humanization",   &c.combat.humanize);
-    cloud_slider("jitter (px)",   &c.combat.jitter_px,     0.f, 5.f, "%.1f");
-    cloud_slider_int("input delay (ms)",  &c.combat.input_delay_ms, 0, 30);
+    card_begin("Fire Gate", "Only aim while you are actively firing.");
+    pill_toggle ("Only when firing", &c.combat.only_when_firing);
+    labeled_kbd ("Fire keybind",     &c.combat.fire_key, true);
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 6));
-    section_header("prediction");
-    cloud_toggle("enable prediction",     &c.combat.prediction);
-    cloud_slider("strength",   &c.combat.pred_strength, 0.f, 0.5f);
+    card_begin("Humanization", "Jitter + input delay to defeat cursor-trace heuristics.");
+    pill_toggle      ("Enable",            &c.combat.humanize);
+    labeled_slider   ("Jitter (px)",       &c.combat.jitter_px,      0.f,  5.f, "%.1f");
+    labeled_slider_i ("Input delay (ms)",  &c.combat.input_delay_ms, 0,   30);
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 6));
-    section_header("visuals");
-    cloud_toggle("draw fov circle",       &c.combat.draw_fov);
-    cloud_toggle("draw target line",      &c.combat.draw_target_line);
-    ImGui::ColorEdit4("fov color",  c.combat.col_fov);
-    ImGui::ColorEdit4("lock color", c.combat.col_lock);
+    card_begin("Prediction", "Lead targets by their velocity vector.");
+    pill_toggle   ("Enable prediction", &c.combat.prediction);
+    labeled_slider("Strength",          &c.combat.pred_strength, 0.f, 0.5f);
+    card_end();
+
+    card_begin("Visuals", "What draws on screen for combat.");
+    pill_toggle  ("Draw FOV circle",  &c.combat.draw_fov);
+    pill_toggle  ("Draw target line", &c.combat.draw_target_line);
+    labeled_color4("FOV color",       c.combat.col_fov);
+    labeled_color4("Lock color",      c.combat.col_lock);
+    card_end();
 }
 
 static void tab_esp(Config& c) {
-    section_header("world esp");
-    cloud_toggle("enable",      &c.esp.enabled);
-    cloud_toggle("box",         &c.esp.box);
-    cloud_toggle("name",        &c.esp.name);
-    cloud_toggle("health bar",  &c.esp.health_bar);
-    cloud_toggle("distance",    &c.esp.distance);
-    cloud_toggle("tracer",      &c.esp.tracer);
-    cloud_toggle("team check",  &c.esp.team_check);
-    cloud_slider("max distance",  &c.esp.max_dist,  100.f, 5000.f, "%.0f");
-    cloud_slider("box thickness", &c.esp.box_thick,   0.5f,   3.f);
+    card_begin("World ESP", "Draw players through walls with box + name + distance.");
+    pill_toggle   ("Enable",         &c.esp.enabled);
+    pill_toggle   ("Box",            &c.esp.box);
+    pill_toggle   ("Name",           &c.esp.name);
+    pill_toggle   ("Health bar",     &c.esp.health_bar);
+    pill_toggle   ("Distance",       &c.esp.distance);
+    pill_toggle   ("Tracer",         &c.esp.tracer);
+    pill_toggle   ("Team check",     &c.esp.team_check);
+    labeled_slider("Max distance",   &c.esp.max_dist,  100.f, 5000.f, "%.0f");
+    labeled_slider("Box thickness",  &c.esp.box_thick,   0.5f,   3.f);
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 6));
-    section_header("colors");
-    ImGui::ColorEdit4("enemy", c.esp.col_enemy);
-    ImGui::ColorEdit4("ally",  c.esp.col_ally);
-    ImGui::ColorEdit4("text",  c.esp.col_text);
+    card_begin("Colors", "Team-aware tint for drawn elements.");
+    labeled_color4("Enemy", c.esp.col_enemy);
+    labeled_color4("Ally",  c.esp.col_ally);
+    labeled_color4("Text",  c.esp.col_text);
+    card_end();
 }
 
 static void tab_misc(Config& c) {
-    section_header("menu");
-    keybind_capture("menu toggle", &c.menu_key);
-    help_text("Press this key in-game to show / hide the Cloudy menu.");
+    card_begin("Menu", "Toggle key, kept in your profile.");
+    labeled_kbd("Menu toggle", &c.menu_key);
+    help_text("Press this key in-game to show / hide Cloudy.");
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 6));
-    section_header("overlay");
-    cloud_toggle("watermark", &c.misc.watermark);
-    cloud_toggle("fps",       &c.misc.show_fps);
-    cloud_toggle("crosshair", &c.misc.crosshair);
-    cloud_slider_int("crosshair style",  &c.misc.cross_style, 0, 2);
-    cloud_slider    ("crosshair size",   &c.misc.cross_sz,    2.f, 24.f, "%.0f");
-    ImGui::ColorEdit4("crosshair color", c.misc.col_cross);
+    card_begin("Overlay", "On-screen chrome + crosshair.");
+    pill_toggle     ("Watermark",         &c.misc.watermark);
+    pill_toggle     ("Show FPS",          &c.misc.show_fps);
+    pill_toggle     ("Crosshair",         &c.misc.crosshair);
+    labeled_slider_i("Crosshair style",   &c.misc.cross_style, 0, 2);
+    labeled_slider  ("Crosshair size",    &c.misc.cross_sz,    2.f, 24.f, "%.0f");
+    labeled_color4  ("Crosshair color",   c.misc.col_cross);
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 6));
-    section_header("watermark tag");
+    card_begin("Watermark tag", "Shown in the floating watermark.");
     static char tag_buf[64] = {0};
     if (tag_buf[0] == 0) {
         std::strncpy(tag_buf, c.misc.tag.c_str(), sizeof(tag_buf) - 1);
     }
+    ImGui::SetNextItemWidth(-1);
     if (ImGui::InputText("##tag", tag_buf, sizeof(tag_buf))) {
         c.misc.tag = tag_buf;
+    }
+    card_end();
+}
+
+static void draw_check(const char* label, bool ok, const char* note = nullptr) {
+    ImU32 col = ok ? IM_COL32(20, 130, 60, 255) : IM_COL32(170, 40, 40, 255);
+    const char* mark = ok ? "[OK]" : "[FAIL]";
+    ImGui::PushStyleColor(ImGuiCol_Text, col);
+    ImGui::TextUnformatted(mark);
+    ImGui::PopStyleColor();
+    ImGui::SameLine(80);
+    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 100, 255));
+    ImGui::TextUnformatted(label);
+    ImGui::PopStyleColor();
+    if (note && *note) {
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(118, 138, 170, 255));
+        ImGui::Text("- %s", note);
+        ImGui::PopStyleColor();
     }
 }
 
@@ -194,7 +210,9 @@ static void row_hex(const char* label, uintptr_t v) {
     char buf[64];
     if (v) std::snprintf(buf, sizeof(buf), "0x%016llX", (unsigned long long)v);
     else   std::snprintf(buf, sizeof(buf), "(zero - resolve failed)");
+    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 100, 255));
     ImGui::TextUnformatted(label);
+    ImGui::PopStyleColor();
     ImGui::SameLine(190);
     ImU32 col = v ? IM_COL32(20, 100, 50, 255) : IM_COL32(170, 40, 40, 255);
     ImGui::PushStyleColor(ImGuiCol_Text, col);
@@ -205,49 +223,54 @@ static void row_hex(const char* label, uintptr_t v) {
 static void row_f3(const char* label, const float v[3]) {
     char buf[96];
     std::snprintf(buf, sizeof(buf), "%.2f, %.2f, %.2f", v[0], v[1], v[2]);
+    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 100, 255));
     ImGui::TextUnformatted(label);
+    ImGui::PopStyleColor();
     ImGui::SameLine(190);
     ImGui::TextUnformatted(buf);
 }
 
-static void draw_check(const char* label, bool ok, const char* note = nullptr) {
-    ImU32 col = ok ? IM_COL32(20, 130, 60, 255) : IM_COL32(170, 40, 40, 255);
-    const char* mark = ok ? "[OK]" : "[FAIL]";
-    ImGui::PushStyleColor(ImGuiCol_Text, col);
-    ImGui::TextUnformatted(mark);
-    ImGui::PopStyleColor();
-    ImGui::SameLine(80);
-    ImGui::TextUnformatted(label);
-    if (note && *note) {
-        ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(118, 138, 170, 255));
-        ImGui::Text("- %s", note);
-        ImGui::PopStyleColor();
-    }
-}
-
 static void tab_debug(const DebugCtx& d) {
-    section_header("self-test");
+    card_begin("Self-test", "Every field Cloudy depends on, verified live.");
     const auto& v = d.valid;
     draw_check("Pointer chain resolved (RVA -> DataModel)", v.ptr_resolved);
     draw_check("Players service found",                    v.players_svc_ok);
     draw_check("LocalPlayer found",                        v.local_found);
-    draw_check("Character present (join game)",            v.char_found);
+    draw_check("Character present (join a game)",          v.char_found);
     draw_check("Humanoid offsets readable",                v.humanoid_ok);
     draw_check("BasePart / Primitive offsets readable",    v.primitive_ok);
     draw_check("Camera FOV offset readable",               v.camera_ok);
 
-    ImGui::Dummy(ImVec2(0, 8));
+    ImGui::Dummy(ImVec2(0, 6));
     ImU32 verdict_col = v.all_ok ? IM_COL32(20, 130, 60, 255) : IM_COL32(170, 60, 40, 255);
     ImGui::PushStyleColor(ImGuiCol_Text, verdict_col);
     if (v.all_ok)
-        ImGui::TextUnformatted("ALL CHECKS PASS - offsets are live, Cloudy is reading Roblox correctly");
+        ImGui::TextUnformatted("ALL CHECKS PASS");
     else
         ImGui::Text("FIRST FAILURE: %s", v.first_fail);
     ImGui::PopStyleColor();
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 10));
-    section_header("probed entity offsets");
+    card_begin("Auto-detected layout", "What the wide probe picked for Instance layout.");
+    char ad[192];
+    if (d.auto_detected) {
+        std::snprintf(ad, sizeof(ad),
+            "Children: %s @ 0x%X\nName: %s @ 0x%X\nService matches: %d",
+            d.auto_children_ptr ? "ptr-to-vec" : "embedded",
+            (unsigned)off::g_auto.children_offset,
+            d.auto_name_ptr     ? "pointer"    : "embedded",
+            (unsigned)d.auto_name_off,
+            d.auto_matches);
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(20, 100, 50, 255));
+    } else {
+        std::snprintf(ad, sizeof(ad), "detection found no matches - using defaults");
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(170, 60, 40, 255));
+    }
+    ImGui::TextUnformatted(ad);
+    ImGui::PopStyleColor();
+    card_end();
+
+    card_begin("Probed entity offsets", "Fields auto-tuned once their target was first readable.");
     auto probe_row = [](const char* label, uintptr_t v, bool done){
         ImU32 col = done ? IM_COL32(20, 100, 50, 255) : IM_COL32(170, 60, 40, 255);
         const char* mark = done ? "[PROBED]" : "[pending]";
@@ -255,7 +278,9 @@ static void tab_debug(const DebugCtx& d) {
         ImGui::TextUnformatted(mark);
         ImGui::PopStyleColor();
         ImGui::SameLine(95);
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 100, 255));
         ImGui::Text("%s = 0x%03X", label, (unsigned)v);
+        ImGui::PopStyleColor();
     };
     probe_row("Player.Character",     d.probed_player_character, d.probe_player_done);
     probe_row("Player.Team",          d.probed_player_team,      d.probe_player_done);
@@ -265,26 +290,9 @@ static void tab_debug(const DebugCtx& d) {
     probe_row("BasePart.Primitive",   d.probed_part_primitive,   d.probe_primitive_done);
     probe_row("Primitive.Position",   d.probed_primitive_pos,    d.probe_primitive_done);
     probe_row("Camera.FOV",           d.probed_camera_fov,       d.probe_camera_done);
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 10));
-    section_header("auto-detected layout");
-    char ad[192];
-    if (d.auto_detected) {
-        std::snprintf(ad, sizeof(ad),
-            "Children: %s   Name: %s @ 0x%X   matches: %d",
-            d.auto_children_ptr ? "ptr-to-vec" : "embedded",
-            d.auto_name_ptr     ? "pointer"    : "embedded",
-            (unsigned)d.auto_name_off, d.auto_matches);
-        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(20, 100, 50, 255));
-    } else {
-        std::snprintf(ad, sizeof(ad), "detection found no matches - using defaults");
-        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(170, 60, 40, 255));
-    }
-    ImGui::TextUnformatted(ad);
-    ImGui::PopStyleColor();
-
-    ImGui::Dummy(ImVec2(0, 10));
-    section_header("resolved pointers");
+    card_begin("Resolved pointers", "Raw addresses of every Roblox object Cloudy tracks.");
     row_hex("FakeDataModel:", d.fake_dm);
     row_hex("DataModel:",     d.data_model);
     row_hex("Workspace:",     d.workspace);
@@ -292,36 +300,48 @@ static void tab_debug(const DebugCtx& d) {
     row_hex("VisualEngine:",  d.visual_engine);
     row_hex("Players svc:",   d.players_svc);
     row_hex("LocalPlayer:",   d.local_inst);
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 8));
-    section_header("live readout");
+    card_begin("Live readout", "What Cloudy sees for you right now.");
     char buf[64];
     std::snprintf(buf, sizeof(buf), "%d", d.player_count);
-    ImGui::TextUnformatted("Players found:"); ImGui::SameLine(190); ImGui::TextUnformatted(buf);
+    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 100, 255));
+    ImGui::TextUnformatted("Players found:");
+    ImGui::PopStyleColor();
+    ImGui::SameLine(190);
+    ImGui::TextUnformatted(buf);
     std::snprintf(buf, sizeof(buf), "%.1f / %.1f", d.local_health, d.local_max_hp);
-    ImGui::TextUnformatted("Local HP:"); ImGui::SameLine(190); ImGui::TextUnformatted(buf);
-    row_f3("Local position:", d.local_pos);
+    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 100, 255));
+    ImGui::TextUnformatted("Local HP:");
+    ImGui::PopStyleColor();
+    ImGui::SameLine(190);
+    ImGui::TextUnformatted(buf);
+    row_f3("Local position:",  d.local_pos);
     row_f3("Camera position:", d.cam_pos);
     std::snprintf(buf, sizeof(buf), "%.1f", d.cam_fov);
-    ImGui::TextUnformatted("Camera FOV:"); ImGui::SameLine(190); ImGui::TextUnformatted(buf);
-
-    ImGui::Dummy(ImVec2(0, 10));
-    help_text("If a pointer reads zero in-game, the matching offset is stale - "
-              "paste these values back to your builder and the single field gets "
-              "patched. Everything green = Cloudy is reading Roblox cleanly.");
+    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 100, 255));
+    ImGui::TextUnformatted("Camera FOV:");
+    ImGui::PopStyleColor();
+    ImGui::SameLine(190);
+    ImGui::TextUnformatted(buf);
+    card_end();
 }
 
 static void tab_config(Config& c) {
-    section_header("profiles");
-    ImGui::InputText("name", g_profile, sizeof(g_profile));
-    if (ImGui::Button("save",   ImVec2(90, 32))) cfg::save  (g_profile, c);
+    card_begin("Profiles", "Save, load and manage your settings presets.");
+    ImGui::SetNextItemWidth(-120);
+    ImGui::InputText("##pname", g_profile, sizeof(g_profile));
     ImGui::SameLine();
-    if (ImGui::Button("load",   ImVec2(90, 32))) cfg::load  (g_profile, c);
+    if (ImGui::Button("save",   ImVec2(32, 24))) cfg::save  (g_profile, c);
     ImGui::SameLine();
-    if (ImGui::Button("delete", ImVec2(90, 32))) cfg::remove(g_profile);
+    if (ImGui::Button("load",   ImVec2(32, 24))) cfg::load  (g_profile, c);
+    ImGui::SameLine();
+    if (ImGui::Button("delete", ImVec2(42, 24))) cfg::remove(g_profile);
 
-    ImGui::Dummy(ImVec2(0, 10));
-    ImGui::TextDisabled("stored profiles");
+    ImGui::Dummy(ImVec2(0, 8));
+    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(110, 135, 175, 255));
+    ImGui::TextUnformatted("Stored profiles");
+    ImGui::PopStyleColor();
     ImGui::BeginChild("profiles_list", ImVec2(0, 160), true);
     for (auto& p : cfg::list_profiles()) {
         if (ImGui::Selectable(p.c_str())) {
@@ -330,10 +350,14 @@ static void tab_config(Config& c) {
         }
     }
     ImGui::EndChild();
+    card_end();
 
-    ImGui::Dummy(ImVec2(0, 10));
-    help_text("Current menu toggle lives in Misc.   END exits Cloudy at any time.");
+    card_begin("Hotkeys", "What Cloudy listens for.");
+    help_text("The menu toggle lives in Misc.   END exits Cloudy at any time.");
+    card_end();
 }
+
+// ---------- first-run window ----------
 
 static void first_run_window(Config& c) {
     ImGuiViewport* vp = ImGui::GetMainViewport();
@@ -382,11 +406,12 @@ static void first_run_window(Config& c) {
     ImGui::End();
 }
 
+// ---------- main draw ----------
+
 MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status, const DebugCtx& dbg) {
     MenuBounds mb;
     if (!c.first_run_bound) {
         first_run_window(c);
-        // first-run window is centered 540x300 — approximate bounds for input capture
         ImGuiViewport* vp = ImGui::GetMainViewport();
         mb.w = 540; mb.h = 300;
         mb.x = vp->Size.x * 0.5f - mb.w * 0.5f;
@@ -396,28 +421,45 @@ MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status, c
     }
     if (!open) return mb;
 
-    ImGui::SetNextWindowSize(ImVec2(920, 580), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(940, 600), ImGuiCond_FirstUseEver);
     ImGui::Begin("##cloudy_main", &open,
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar);
 
     ImVec2 wp = ImGui::GetWindowPos();
     ImVec2 ws = ImGui::GetWindowSize();
     mb.x = wp.x; mb.y = wp.y; mb.w = ws.x; mb.h = ws.y; mb.visible = true;
-    header(wp, ws, attached, status, dbg);
 
-    // room for the header + chips row
+    header(wp, ws, attached, status, dbg);
     ImGui::Dummy(ImVec2(0, 96));
 
-    ImGui::BeginChild("tabs", ImVec2(160, 0), false);
-        if (tab_button("combat",   g_tab == TAB_COMBAT)) g_tab = TAB_COMBAT;
-        if (tab_button("esp",      g_tab == TAB_ESP))    g_tab = TAB_ESP;
-        if (tab_button("misc",     g_tab == TAB_MISC))   g_tab = TAB_MISC;
-        if (tab_button("debug",    g_tab == TAB_DEBUG))  g_tab = TAB_DEBUG;
-        if (tab_button("configs",  g_tab == TAB_CONFIG)) g_tab = TAB_CONFIG;
+    // Sidebar
+    ImGui::BeginChild("sidebar", ImVec2(168, 0), false);
+        ImGui::Dummy(ImVec2(0, 6));
+        if (sidebar_tab("Combat",  ICON_COMBAT, g_tab == TAB_COMBAT)) g_tab = TAB_COMBAT;
+        ImGui::Dummy(ImVec2(0, 4));
+        if (sidebar_tab("ESP",     ICON_ESP,    g_tab == TAB_ESP))    g_tab = TAB_ESP;
+        ImGui::Dummy(ImVec2(0, 4));
+        if (sidebar_tab("Misc",    ICON_MISC,   g_tab == TAB_MISC))   g_tab = TAB_MISC;
+        ImGui::Dummy(ImVec2(0, 4));
+        if (sidebar_tab("Debug",   ICON_DEBUG,  g_tab == TAB_DEBUG))  g_tab = TAB_DEBUG;
+        ImGui::Dummy(ImVec2(0, 4));
+        if (sidebar_tab("Configs", ICON_CONFIG, g_tab == TAB_CONFIG)) g_tab = TAB_CONFIG;
+
+        // footer with version
+        float remaining = ImGui::GetContentRegionAvail().y - 36.f;
+        if (remaining > 0) ImGui::Dummy(ImVec2(0, remaining));
+        ImGui::Separator();
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(110, 135, 175, 255));
+        ImGui::TextUnformatted("v9  \xc2\xb7  by mrbeinz");
+        ImGui::PopStyleColor();
     ImGui::EndChild();
 
     ImGui::SameLine();
-    ImGui::BeginChild("body", ImVec2(0, 0), true);
+
+    // Content pane
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(242, 247, 253, 180));
+    ImGui::BeginChild("content", ImVec2(0, 0), false);
+        ImGui::Dummy(ImVec2(0, 4));
         switch (g_tab) {
             case TAB_COMBAT: tab_combat(c);  break;
             case TAB_ESP:    tab_esp(c);     break;
@@ -426,6 +468,7 @@ MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status, c
             case TAB_CONFIG: tab_config(c);  break;
         }
     ImGui::EndChild();
+    ImGui::PopStyleColor();
 
     ImGui::End();
     return mb;
