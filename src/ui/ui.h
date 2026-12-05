@@ -45,10 +45,15 @@ struct DebugCtx {
     bool      probe_camera_done        = false;
 };
 
-void draw_menu(Config&         c,
-               bool&           open,
-               bool            attached,
-               const char*     status,
-               const DebugCtx& dbg);
+struct MenuBounds {
+    float x = 0, y = 0, w = 0, h = 0;
+    bool  visible = false;
+};
+
+MenuBounds draw_menu(Config&         c,
+                     bool&           open,
+                     bool            attached,
+                     const char*     status,
+                     const DebugCtx& dbg);
 
 } // namespace ui

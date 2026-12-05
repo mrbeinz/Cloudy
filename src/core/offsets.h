@@ -34,6 +34,7 @@ struct Resolved {
 struct AutoDetected {
     // ---- Instance layout (probed in resolve()) ----
     bool      children_ptr    = true;
+    uintptr_t children_offset = 0x70;   // NEW: where on Instance the children vector lives
     bool      name_ptr        = true;
     uintptr_t name_offset     = 0x68;
     int       match_count     = 0;

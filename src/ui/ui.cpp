@@ -382,12 +382,19 @@ static void first_run_window(Config& c) {
     ImGui::End();
 }
 
-void draw_menu(Config& c, bool& open, bool attached, const char* status, const DebugCtx& dbg) {
+MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status, const DebugCtx& dbg) {
+    MenuBounds mb;
     if (!c.first_run_bound) {
         first_run_window(c);
-        return;
+        // first-run window is centered 540x300 — approximate bounds for input capture
+        ImGuiViewport* vp = ImGui::GetMainViewport();
+        mb.w = 540; mb.h = 300;
+        mb.x = vp->Size.x * 0.5f - mb.w * 0.5f;
+        mb.y = vp->Size.y * 0.5f - mb.h * 0.5f;
+        mb.visible = true;
+        return mb;
     }
-    if (!open) return;
+    if (!open) return mb;
 
     ImGui::SetNextWindowSize(ImVec2(920, 580), ImGuiCond_FirstUseEver);
     ImGui::Begin("##cloudy_main", &open,
@@ -395,6 +402,7 @@ void draw_menu(Config& c, bool& open, bool attached, const char* status, const D
 
     ImVec2 wp = ImGui::GetWindowPos();
     ImVec2 ws = ImGui::GetWindowSize();
+    mb.x = wp.x; mb.y = wp.y; mb.w = ws.x; mb.h = ws.y; mb.visible = true;
     header(wp, ws, attached, status, dbg);
 
     // room for the header + chips row
@@ -420,6 +428,7 @@ void draw_menu(Config& c, bool& open, bool attached, const char* status, const D
     ImGui::EndChild();
 
     ImGui::End();
+    return mb;
 }
 
 } // namespace ui

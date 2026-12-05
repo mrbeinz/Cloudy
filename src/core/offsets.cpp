@@ -7,6 +7,14 @@ namespace off {
 
 AutoDetected g_auto;
 
+static bool looks_like_heap_ptr(uintptr_t v) {
+    return v >= 0x10000 && v < 0x7FFFFFFFFFFFULL;
+}
+
+static bool finite_float(float v) {
+    return v == v && v > -1e10f && v < 1e10f;
+}
+
 static const char* k_target_services[] = {
     "Workspace", "Players", "Lighting", "ReplicatedStorage",
     "ReplicatedFirst", "ServerStorage", "ScriptContext",
@@ -27,23 +35,24 @@ static bool is_known_service(const std::string& n) {
     return false;
 }
 
-// Walk children under a given access pattern. Capped at 500 children to
-// avoid runaway reads if we hit the wrong offset.
-static std::vector<uintptr_t> walk_children(const mem::Process& p,
-                                            uintptr_t dm,
-                                            bool children_ptr) {
+// Walk children under a given access pattern & offset.
+static std::vector<uintptr_t> walk_children_at(const mem::Process& p,
+                                               uintptr_t dm,
+                                               uintptr_t children_off,
+                                               bool children_ptr) {
     std::vector<uintptr_t> out;
     uintptr_t s = 0, e = 0;
     if (children_ptr) {
-        uintptr_t vec = p.read<uintptr_t>(dm + instance::children_start);
-        if (!vec) return out;
+        uintptr_t vec = p.read<uintptr_t>(dm + children_off);
+        if (!vec || !looks_like_heap_ptr(vec)) return out;
         s = p.read<uintptr_t>(vec);
         e = p.read<uintptr_t>(vec + 0x8);
     } else {
-        s = p.read<uintptr_t>(dm + instance::children_start);
-        e = p.read<uintptr_t>(dm + instance::children_end);
+        s = p.read<uintptr_t>(dm + children_off);
+        e = p.read<uintptr_t>(dm + children_off + 0x8);
     }
     if (!s || e <= s) return out;
+    if (!looks_like_heap_ptr(s)) return out;
     uint64_t span = e - s;
     if (span > 500 * 0x10) return out;
     for (uintptr_t it = s; it < e; it += 0x10) {
@@ -67,34 +76,46 @@ static std::string read_name_with(const mem::Process& p,
     return p.read_roblox_string(inst + name_off);
 }
 
-// Probe every sensible combination against the live DataModel and pick
-// whichever one yields the most known-service matches. If nothing
-// matches, fall back to defaults and leave detected=false.
+// Wide brute-force probe. 16 children-offset candidates × 2 modes ×
+// 25 name-offset candidates × 2 modes = 1600 combos, bounded to ~0.5s
+// of RPM calls on a cold attach. Pick the combo yielding the most
+// known service matches.
 static void probe_data_model(const mem::Process& p, uintptr_t dm) {
-    const uintptr_t name_offsets[] = { 0x68, 0x78, 0x58, 0x60, 0x70, 0x80, 0x0 };
+    static const uintptr_t children_candidates[] = {
+        0x70, 0x78, 0x80, 0x68, 0x60, 0x58, 0x50,
+        0x88, 0x90, 0x98, 0xA0, 0xA8, 0xB0, 0xB8, 0xC0, 0xC8,
+    };
+    static const uintptr_t name_candidates[] = {
+        0x68, 0x78, 0x58, 0x60, 0x70, 0x80, 0x0, 0x8, 0x10, 0x18,
+        0x20, 0x28, 0x30, 0x38, 0x40, 0x48, 0x50, 0x88, 0x90, 0x98,
+        0xA0, 0xA8, 0xB0, 0xB8, 0xC0,
+    };
 
     AutoDetected best{};
     best.match_count = 0;
 
-    for (int cmode = 0; cmode < 2; ++cmode) {
-        bool children_ptr = (cmode == 0);
-        auto kids = walk_children(p, dm, children_ptr);
-        if (kids.empty()) continue;
+    for (uintptr_t co : children_candidates) {
+        for (int cmode = 0; cmode < 2; ++cmode) {
+            bool children_ptr = (cmode == 0);
+            auto kids = walk_children_at(p, dm, co, children_ptr);
+            if (kids.size() < 3) continue;  // DataModel always has >3 services
 
-        for (uintptr_t noff : name_offsets) {
-            for (int nmode = 0; nmode < 2; ++nmode) {
-                bool name_ptr = (nmode == 0);
-                int hits = 0;
-                for (auto k : kids) {
-                    std::string n = read_name_with(p, k, noff, name_ptr);
-                    if (is_known_service(n)) ++hits;
-                }
-                if (hits > best.match_count) {
-                    best.children_ptr = children_ptr;
-                    best.name_ptr     = name_ptr;
-                    best.name_offset  = noff;
-                    best.match_count  = hits;
-                    best.detected     = true;
+            for (uintptr_t no : name_candidates) {
+                for (int nmode = 0; nmode < 2; ++nmode) {
+                    bool name_ptr = (nmode == 0);
+                    int hits = 0;
+                    for (auto k : kids) {
+                        std::string n = read_name_with(p, k, no, name_ptr);
+                        if (is_known_service(n)) ++hits;
+                    }
+                    if (hits > best.match_count) {
+                        best.children_offset = co;
+                        best.children_ptr    = children_ptr;
+                        best.name_ptr        = name_ptr;
+                        best.name_offset     = no;
+                        best.match_count     = hits;
+                        best.detected        = true;
+                    }
                 }
             }
         }
@@ -103,22 +124,12 @@ static void probe_data_model(const mem::Process& p, uintptr_t dm) {
     if (best.match_count > 0) {
         g_auto = best;
     } else {
-        // nothing matched — leave defaults alone so modules still run
-        // on the hardcoded guess
+        // Nothing matched — leave existing defaults so modules still try.
         g_auto = AutoDetected{};
     }
 }
 
 // ---------- deferred probes ----------
-
-static bool looks_like_heap_ptr(uintptr_t v) {
-    // rough user-space heap range check — skip obvious non-pointers
-    return v >= 0x10000 && v < 0x7FFFFFFFFFFFULL;
-}
-
-static bool finite_float(float v) {
-    return v == v && v > -1e10f && v < 1e10f;
-}
 
 void probe_player_fields(const mem::Process& p, uintptr_t lp) {
     if (!lp || g_auto.player_probed) return;

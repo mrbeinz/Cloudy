@@ -16,6 +16,11 @@
 #include <cstdio>
 #include <string>
 
+static HWND find_roblox_window() {
+    // Prefer title match ("Roblox") — the class name has changed between builds.
+    return FindWindowW(nullptr, L"Roblox");
+}
+
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     gfx::Overlay o;
     if (!o.init()) return 1;
@@ -36,6 +41,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     uintptr_t players_svc  = 0;
     int       prev_menu_key = cfg.menu_key;
+    HWND      roblox_hwnd   = nullptr;
+    int       rbx_recheck_t = 0;
+    bool      is_visible    = true;
+    bool      last_passthrough = passthrough;
+    ui::MenuBounds last_bounds;
 
     while (o.pump()) {
         auto now = std::chrono::steady_clock::now();
@@ -43,33 +53,82 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         last = now;
         if (dt > 0.f) fps = 0.9f * fps + 0.1f * (1.f / dt);
 
-        // Force menu open / interactive while first-run bind is pending.
-        if (!cfg.first_run_bound) {
-            if (!menu_open || passthrough) {
-                menu_open   = true;
-                passthrough = false;
-                o.set_click_through(false);
+        // -------- Roblox window tracking --------
+        if (!roblox_hwnd || !IsWindow(roblox_hwnd)) {
+            if (rbx_recheck_t++ % 60 == 0) roblox_hwnd = find_roblox_window();
+        }
+
+        bool should_show = true;
+        if (roblox_hwnd && IsWindow(roblox_hwnd)) {
+            if (IsIconic(roblox_hwnd)) {
+                should_show = false;
+            } else {
+                RECT r;
+                if (GetWindowRect(roblox_hwnd, &r)) {
+                    int rw = r.right - r.left;
+                    int rh = r.bottom - r.top;
+                    if (rw > 100 && rh > 100) {
+                        o.move_to(r.left, r.top, rw, rh);
+                        o.resize(rw, rh);
+                    }
+                }
+                // Hide Cloudy unless Roblox or Cloudy itself is the active window.
+                HWND fg = GetForegroundWindow();
+                should_show = (fg == roblox_hwnd || fg == o.hwnd);
             }
+        }
+        if (should_show != is_visible) {
+            o.set_visible(should_show);
+            is_visible = should_show;
+        }
+
+        // -------- Hotkey + first-run gate --------
+        if (!cfg.first_run_bound) {
+            if (!menu_open) menu_open = true;
         } else {
             if (prev_menu_key != cfg.menu_key) {
                 (void)GetAsyncKeyState(cfg.menu_key);
                 prev_menu_key = cfg.menu_key;
             }
             if (GetAsyncKeyState(cfg.menu_key) & 1) {
-                menu_open   = !menu_open;
-                passthrough = !menu_open;
-                o.set_click_through(passthrough);
+                menu_open = !menu_open;
             }
         }
         if (GetAsyncKeyState(VK_END) & 1) break;
 
+        // -------- Dynamic input passthrough --------
+        // Only capture input when cursor is actually over the menu's rect.
+        // Everywhere else on the overlay, input passes straight to Roblox.
+        POINT cursor_screen{};
+        GetCursorPos(&cursor_screen);
+        bool cursor_in_menu = false;
+        if (last_bounds.visible && menu_open) {
+            // menu bounds are in Cloudy's client coords; Cloudy covers Roblox's
+            // rect, so Cloudy-local == screen-local offset by the overlay
+            // window position
+            POINT local = cursor_screen;
+            ScreenToClient(o.hwnd, &local);
+            cursor_in_menu =
+                local.x >= last_bounds.x &&
+                local.x <  last_bounds.x + last_bounds.w &&
+                local.y >= last_bounds.y &&
+                local.y <  last_bounds.y + last_bounds.h;
+        }
+        // Also always capture input during first-run bind modal regardless.
+        bool want_pass = !cursor_in_menu;
+        if (!cfg.first_run_bound) want_pass = false;
+        if (!menu_open)             want_pass = true;
+
+        if (want_pass != last_passthrough) {
+            o.set_click_through(want_pass);
+            last_passthrough = want_pass;
+        }
+
+        // -------- Attach / probe / snapshot --------
         if (!att.attached && (retry_t++ % 120 == 0)) {
             loader::try_attach(att);
             players_svc = 0;
         }
-        // Auto-exit Cloudy when Roblox closes (only after we've successfully
-        // attached at least once this session — lets users launch Cloudy
-        // before Roblox and wait).
         static bool ever_attached = false;
         if (att.attached) ever_attached = true;
         if (ever_attached && att.attached && !att.proc.alive()) break;
@@ -89,8 +148,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 cam = game::read_camera(att.proc, att.off.camera, att.off.visual_engine);
             }
 
-            // Deferred probes — each runs once when its target is first available.
-            // Fields update g_auto; subsequent snapshot frames pick them up.
             if (att.off.camera && !off::g_auto.camera_fov_probed) {
                 off::probe_camera_fields(att.proc, att.off.camera);
             }
@@ -109,13 +166,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             }
         }
 
-        // Run self-test every frame — it's cheap and gives live feedback.
         Validation v = loader::validate(att, players_svc, local, cam.fov);
-
-        // Build the status pill text (overwrites loader's generic status when attached).
         std::string status_str = att.status;
         if (att.attached) {
-            if (v.all_ok)                 status_str = "attached - verified";
+            if (v.all_ok) status_str = "attached - verified";
             else if (v.first_fail && *v.first_fail) {
                 status_str  = "attached - ";
                 status_str += v.first_fail;
@@ -173,7 +227,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             mod::draw_misc(dl, cfg.misc, (float)o.w, (float)o.h, fps);
         }
 
-        ui::draw_menu(cfg, menu_open, att.attached, status_str.c_str(), dbg);
+        last_bounds = ui::draw_menu(cfg, menu_open, att.attached, status_str.c_str(), dbg);
 
         o.end_frame();
     }

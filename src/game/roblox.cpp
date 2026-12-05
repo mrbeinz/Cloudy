@@ -29,15 +29,16 @@ std::vector<uintptr_t> children(const mem::Process& p, uintptr_t inst) {
     std::vector<uintptr_t> out;
     if (!inst) return out;
 
+    uintptr_t co = off::g_auto.children_offset;
     uintptr_t s = 0, e = 0;
     if (off::g_auto.children_ptr) {
-        uintptr_t vec = p.read<uintptr_t>(inst + off::instance::children_start);
+        uintptr_t vec = p.read<uintptr_t>(inst + co);
         if (!vec) return out;
         s = p.read<uintptr_t>(vec);
         e = p.read<uintptr_t>(vec + 0x8);
     } else {
-        s = p.read<uintptr_t>(inst + off::instance::children_start);
-        e = p.read<uintptr_t>(inst + off::instance::children_end);
+        s = p.read<uintptr_t>(inst + co);
+        e = p.read<uintptr_t>(inst + co + 0x8);
     }
     if (!s || e <= s) return out;
     uint64_t span = e - s;

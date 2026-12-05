@@ -18,6 +18,9 @@ struct Overlay {
     void shutdown();
     bool pump();
     void set_click_through(bool on);
+    void resize(int new_w, int new_h);
+    void set_visible(bool visible);
+    void move_to(int x, int y, int w, int h);
 };
 
 } // namespace gfx

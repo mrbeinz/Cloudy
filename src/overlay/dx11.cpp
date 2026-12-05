@@ -124,4 +124,32 @@ void Overlay::set_click_through(bool on) {
     SetWindowLongW(hwnd, GWL_EXSTYLE, ex);
 }
 
+void Overlay::resize(int new_w, int new_h) {
+    if (new_w <= 0 || new_h <= 0) return;
+    if (new_w == w && new_h == h) return;
+    if (!swap || !ctx || !dev) return;
+    // detach the old RTV before resizing buffers
+    ctx->OMSetRenderTargets(0, nullptr, nullptr);
+    if (rtv) { rtv->Release(); rtv = nullptr; }
+    HRESULT hr = swap->ResizeBuffers(0, (UINT)new_w, (UINT)new_h,
+                                     DXGI_FORMAT_UNKNOWN, 0);
+    if (FAILED(hr)) return;
+    ID3D11Texture2D* bb = nullptr;
+    if (SUCCEEDED(swap->GetBuffer(0, IID_PPV_ARGS(&bb)))) {
+        dev->CreateRenderTargetView(bb, nullptr, &rtv);
+        bb->Release();
+    }
+    w = new_w;
+    h = new_h;
+}
+
+void Overlay::set_visible(bool visible) {
+    ShowWindow(hwnd, visible ? SW_SHOWNA : SW_HIDE);
+}
+
+void Overlay::move_to(int x, int y, int new_w, int new_h) {
+    SetWindowPos(hwnd, HWND_TOPMOST, x, y, new_w, new_h,
+                 SWP_NOACTIVATE | SWP_NOSENDCHANGING);
+}
+
 } // namespace gfx
