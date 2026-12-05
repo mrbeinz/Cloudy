@@ -236,18 +236,31 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
         // Self-healing: if a probed field is now reported broken by the
         // validator, clear its probe flag so the next frame re-fires.
-        if (att.attached) {
-            if (!v.humanoid_ok  && off::g_auto.humanoid_probed) {
-                clog::warn("re-probing humanoid - validator says broken");
-                off::g_auto.humanoid_probed = false;
-            }
-            if (!v.primitive_ok && off::g_auto.primitive_probed) {
-                clog::warn("re-probing primitive - validator says broken");
-                off::g_auto.primitive_probed = false;
-            }
-            if (!v.camera_ok    && off::g_auto.camera_fov_probed) {
-                clog::warn("re-probing camera FOV - validator says broken");
-                off::g_auto.camera_fov_probed = false;
+        // Backoff: cap each field at 3 re-probes — if the same wrong value
+        // keeps matching, further resets are futile and only muddy the UI.
+        {
+            static int humanoid_reprobes = 0;
+            static int primitive_reprobes = 0;
+            static int camera_reprobes   = 0;
+            if (att.attached) {
+                if (!v.humanoid_ok  && off::g_auto.humanoid_probed && humanoid_reprobes < 3) {
+                    clog::warn("re-probing humanoid (#" + std::to_string(humanoid_reprobes + 1) + ")");
+                    off::g_auto.humanoid_probed = false;
+                    humanoid_reprobes++;
+                }
+                if (!v.primitive_ok && off::g_auto.primitive_probed && primitive_reprobes < 3) {
+                    clog::warn("re-probing primitive (#" + std::to_string(primitive_reprobes + 1) + ")");
+                    off::g_auto.primitive_probed = false;
+                    primitive_reprobes++;
+                }
+                if (!v.camera_ok    && off::g_auto.camera_fov_probed && camera_reprobes < 3) {
+                    clog::warn("re-probing camera FOV (#" + std::to_string(camera_reprobes + 1) + ")");
+                    off::g_auto.camera_fov_probed = false;
+                    camera_reprobes++;
+                }
+            } else {
+                // reset backoff when we lose the attach so a fresh one gets 3 tries
+                humanoid_reprobes = primitive_reprobes = camera_reprobes = 0;
             }
         }
 

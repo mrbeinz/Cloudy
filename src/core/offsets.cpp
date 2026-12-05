@@ -132,24 +132,66 @@ static void probe_data_model(const mem::Process& p, uintptr_t dm) {
 
 // ---------- deferred probes ----------
 
+// Walk the children of `inst` using detected layout, look for a child whose
+// name matches `want`. Used by Character probe to verify Humanoid presence.
+static bool has_child_named(const mem::Process& p, uintptr_t inst, const char* want) {
+    if (!inst) return false;
+    uintptr_t s = 0, e = 0;
+    if (g_auto.children_ptr) {
+        uintptr_t vec = p.read<uintptr_t>(inst + g_auto.children_offset);
+        if (!vec) return false;
+        s = p.read<uintptr_t>(vec);
+        e = p.read<uintptr_t>(vec + 0x8);
+    } else {
+        s = p.read<uintptr_t>(inst + g_auto.children_offset);
+        e = p.read<uintptr_t>(inst + g_auto.children_offset + 0x8);
+    }
+    if (!s || e <= s || (e - s) > 500 * 0x10) return false;
+    for (uintptr_t it = s; it < e; it += 0x10) {
+        uintptr_t c = p.read<uintptr_t>(it);
+        if (!c) continue;
+        if (probed_name(p, c) == want) return true;
+    }
+    return false;
+}
+
 void probe_player_fields(const mem::Process& p, uintptr_t lp) {
     if (!lp || g_auto.player_probed) return;
-    // Character: a uintptr_t field somewhere in Player struct that points to
-    // a valid Model instance (its name container should be readable).
-    const uintptr_t char_candidates[] = { 0x2C0, 0x2B8, 0x2C8, 0x2D0, 0x2B0, 0x2A8, 0x60, 0x58 };
-    for (uintptr_t off : char_candidates) {
+
+    // Character: a ptr field on Player that points to a Model instance with
+    // a "Humanoid" or "HumanoidRootPart" child. The humanoid-child check
+    // rejects false positives like Instance.Parent (0x60), which just
+    // points back up the tree.
+    bool found = false;
+    for (uintptr_t off = 0x100; off <= 0x400; off += 8) {
         uintptr_t c = p.read<uintptr_t>(lp + off);
         if (!looks_like_heap_ptr(c)) continue;
-        // sanity: read a name container pointer via detected name-access
-        uintptr_t name_slot = c + g_auto.name_offset;
-        uintptr_t str_ptr = g_auto.name_ptr ? p.read<uintptr_t>(name_slot) : name_slot;
-        if (!looks_like_heap_ptr(str_ptr)) continue;
-        g_auto.player_character = off;
-        g_auto.player_probed    = true;
-        break;
+        if (has_child_named(p, c, "Humanoid") ||
+            has_child_named(p, c, "HumanoidRootPart")) {
+            g_auto.player_character = off;
+            found = true;
+            break;
+        }
     }
+    // Fallback: accept any ptr with a readable name slot if humanoid-check
+    // found nothing (rare corner case — player loaded but no humanoid yet).
+    if (!found) {
+        for (uintptr_t off = 0x100; off <= 0x400; off += 8) {
+            uintptr_t c = p.read<uintptr_t>(lp + off);
+            if (!looks_like_heap_ptr(c)) continue;
+            uintptr_t name_slot = c + g_auto.name_offset;
+            uintptr_t str_ptr = g_auto.name_ptr ? p.read<uintptr_t>(name_slot) : name_slot;
+            if (!looks_like_heap_ptr(str_ptr)) continue;
+            g_auto.player_character = off;
+            break;
+        }
+    }
+    g_auto.player_probed = true;
+
     // Team: ptr (nullable). Try common offsets, accept 0 or a valid pointer.
-    const uintptr_t team_candidates[] = { 0x300, 0x2F8, 0x2F0, 0x308, 0x310, 0x4F0 };
+    static const uintptr_t team_candidates[] = {
+        0x300, 0x2F8, 0x2F0, 0x308, 0x310, 0x4F0, 0x4E8, 0x4F8, 0x500, 0x508
+    };
     for (uintptr_t off : team_candidates) {
         uintptr_t t = p.read<uintptr_t>(lp + off);
         if (t == 0 || looks_like_heap_ptr(t)) { g_auto.player_team = off; break; }
@@ -242,13 +284,17 @@ void probe_primitive_fields(const mem::Process& p, uintptr_t base_part,
 void probe_camera_fields(const mem::Process& p, uintptr_t cam) {
     if (!cam || g_auto.camera_fov_probed) return;
     // FOV scan — pick first float in [20, 120] (typical ranges 50-90).
-    for (uintptr_t off = 0x120; off <= 0x140; off += 4) {
+    // Wider range than before: 0x100-0x200 in 4-byte steps.
+    bool found = false;
+    for (uintptr_t off = 0x100; off <= 0x200; off += 4) {
         float v = p.read<float>(cam + off);
         if (finite_float(v) && v > 20.f && v < 120.f) {
             g_auto.camera_fov = off;
+            found = true;
             break;
         }
     }
+    (void)found;
     g_auto.camera_fov_probed = true;
 }
 
