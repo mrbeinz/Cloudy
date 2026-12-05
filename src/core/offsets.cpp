@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 #include <cstring>
+#include <cmath>
 
 namespace off {
 
@@ -251,6 +252,87 @@ void probe_camera_fields(const mem::Process& p, uintptr_t cam) {
     g_auto.camera_fov_probed = true;
 }
 
+// internal: use detected name access to read an instance's name
+static std::string probed_name(const mem::Process& p, uintptr_t inst) {
+    if (!inst) return {};
+    if (g_auto.name_ptr) {
+        uintptr_t str_ptr = p.read<uintptr_t>(inst + g_auto.name_offset);
+        if (!str_ptr) return {};
+        return p.read_roblox_string(str_ptr);
+    }
+    return p.read_roblox_string(inst + g_auto.name_offset);
+}
+
+// Probe for the DataModel -> Workspace pointer field by scanning for a
+// uintptr that leads to an Instance whose name reads "Workspace".
+static void probe_dm_workspace(const mem::Process& p, uintptr_t dm) {
+    for (uintptr_t off = 0x100; off <= 0x200; off += 8) {
+        uintptr_t cand = p.read<uintptr_t>(dm + off);
+        if (!looks_like_heap_ptr(cand)) continue;
+        if (probed_name(p, cand) == "Workspace") {
+            g_auto.dm_workspace_off = off;
+            break;
+        }
+    }
+    g_auto.dm_workspace_probed = true;
+}
+
+// Probe for Workspace -> CurrentCamera. The child instance under the field
+// should have its name read as "Camera".
+static void probe_ws_camera(const mem::Process& p, uintptr_t workspace) {
+    for (uintptr_t off = 0x400; off <= 0x560; off += 8) {
+        uintptr_t cand = p.read<uintptr_t>(workspace + off);
+        if (!looks_like_heap_ptr(cand)) continue;
+        if (probed_name(p, cand) == "Camera") {
+            g_auto.ws_camera_off = off;
+            break;
+        }
+    }
+    g_auto.ws_camera_probed = true;
+}
+
+// Probe Camera for a 3-float position field that reads as finite + reasonable
+// world coordinates (within +/- 1e6 studs).
+static void probe_camera_position(const mem::Process& p, uintptr_t cam) {
+    if (!cam) { g_auto.camera_position_probed = true; return; }
+    static const uintptr_t cand_offs[] = {
+        0xE4, 0xE0, 0xE8, 0xF0, 0xC0, 0xC4, 0xCC, 0xD4, 0xDC, 0xF4, 0xF8
+    };
+    for (uintptr_t off : cand_offs) {
+        float x = p.read<float>(cam + off);
+        float y = p.read<float>(cam + off + 4);
+        float z = p.read<float>(cam + off + 8);
+        if (!finite_float(x) || !finite_float(y) || !finite_float(z)) continue;
+        float mag = std::sqrt(x*x + y*y + z*z);
+        if (mag > 1e6f) continue;
+        g_auto.camera_position_off = off;
+        break;
+    }
+    g_auto.camera_position_probed = true;
+}
+
+// Probe VisualEngine for the 4x4 ViewMatrix. Expects all 16 finite floats
+// and plausible diagonal magnitudes.
+static void probe_view_matrix(const mem::Process& p, uintptr_t ve) {
+    if (!ve) { g_auto.view_matrix_probed = true; return; }
+    static const uintptr_t cand_offs[] = {
+        0x1B0, 0x1A0, 0x1C0, 0x1D0, 0x190, 0x180, 0x200, 0x210, 0x220, 0x240
+    };
+    for (uintptr_t off : cand_offs) {
+        float m[16];
+        if (!p.read_raw(ve + off, m, sizeof(m))) continue;
+        bool all_finite = true;
+        for (int i = 0; i < 16; ++i) if (!finite_float(m[i])) { all_finite = false; break; }
+        if (!all_finite) continue;
+        // sanity: at least one of the first-column/row components should be non-zero + reasonable
+        float sum = std::abs(m[0]) + std::abs(m[5]) + std::abs(m[10]);
+        if (sum < 0.01f || sum > 1000.f) continue;
+        g_auto.visual_view_matrix_off = off;
+        break;
+    }
+    g_auto.view_matrix_probed = true;
+}
+
 bool resolve(mem::Process& p, Resolved& out) {
     uintptr_t base = p.module_base(L"RobloxPlayerBeta.exe");
     if (!base) return false;
@@ -263,11 +345,25 @@ bool resolve(mem::Process& p, Resolved& out) {
         out.data_model = p.read<uintptr_t>(out.fake_dm + fake_dm::real_dm);
 
     if (out.data_model) {
-        out.workspace = p.read<uintptr_t>(out.data_model + data_model::workspace);
-        if (out.workspace)
-            out.camera = p.read<uintptr_t>(out.workspace + workspace::current_camera);
-        // Run layout auto-detect against the live DataModel.
+        // 1. Probe Instance layout first (names + children). Everything downstream
+        //    depends on being able to read an Instance's name.
         probe_data_model(p, out.data_model);
+
+        // 2. Probe DataModel -> Workspace offset using detected name access.
+        probe_dm_workspace(p, out.data_model);
+        out.workspace = p.read<uintptr_t>(out.data_model + g_auto.dm_workspace_off);
+
+        if (out.workspace) {
+            // 3. Probe Workspace -> CurrentCamera.
+            probe_ws_camera(p, out.workspace);
+            out.camera = p.read<uintptr_t>(out.workspace + g_auto.ws_camera_off);
+        }
+
+        // 4. Probe Camera.Position layout.
+        probe_camera_position(p, out.camera);
+
+        // 5. Probe VisualEngine.ViewMatrix layout.
+        probe_view_matrix(p, out.visual_engine);
     }
     return out.data_model != 0;
 }

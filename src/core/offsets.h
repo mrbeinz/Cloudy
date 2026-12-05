@@ -40,6 +40,16 @@ struct AutoDetected {
     int       match_count     = 0;
     bool      detected        = false;
 
+    // ---- Pointer-chain fields (probed in resolve()) ----
+    uintptr_t dm_workspace_off          = 0x168;
+    uintptr_t ws_camera_off             = 0x4A8;
+    uintptr_t camera_position_off       = 0xE4;
+    uintptr_t visual_view_matrix_off    = 0x1B0;
+    bool      dm_workspace_probed       = false;
+    bool      ws_camera_probed          = false;
+    bool      camera_position_probed    = false;
+    bool      view_matrix_probed        = false;
+
     // ---- Entity fields (probed deferred) ----
     uintptr_t player_character   = 0x2C0;
     uintptr_t player_team        = 0x300;

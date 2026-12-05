@@ -45,6 +45,16 @@ struct DebugCtx {
     bool      probe_humanoid_done      = false;
     bool      probe_primitive_done     = false;
     bool      probe_camera_done        = false;
+
+    // probed pointer-chain offsets
+    uintptr_t probed_dm_workspace_off  = 0x168;
+    uintptr_t probed_ws_camera_off     = 0x4A8;
+    uintptr_t probed_cam_pos_off       = 0xE4;
+    uintptr_t probed_view_matrix_off   = 0x1B0;
+    bool      probe_dm_ws_done         = false;
+    bool      probe_ws_cam_done        = false;
+    bool      probe_cam_pos_done       = false;
+    bool      probe_view_matrix_done   = false;
 };
 
 struct MenuBounds {

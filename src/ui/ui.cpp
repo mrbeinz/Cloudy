@@ -385,6 +385,24 @@ static void tab_debug(const DebugCtx& d) {
     ImGui::PopStyleColor();
     card_end();
 
+    card_begin("Probed pointer-chain offsets", "DataModel/Workspace/Camera plumbing, auto-tuned at attach.");
+    auto chain_row = [](const char* label, uintptr_t v, bool done){
+        ImU32 col = done ? IM_COL32(20, 100, 50, 255) : IM_COL32(170, 60, 40, 255);
+        const char* mark = done ? "[PROBED]" : "[pending]";
+        ImGui::PushStyleColor(ImGuiCol_Text, col);
+        ImGui::TextUnformatted(mark);
+        ImGui::PopStyleColor();
+        ImGui::SameLine(95);
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 100, 255));
+        ImGui::Text("%s = 0x%03X", label, (unsigned)v);
+        ImGui::PopStyleColor();
+    };
+    chain_row("DataModel.Workspace",         d.probed_dm_workspace_off, d.probe_dm_ws_done);
+    chain_row("Workspace.CurrentCamera",     d.probed_ws_camera_off,    d.probe_ws_cam_done);
+    chain_row("Camera.Position",             d.probed_cam_pos_off,      d.probe_cam_pos_done);
+    chain_row("VisualEngine.ViewMatrix",     d.probed_view_matrix_off,  d.probe_view_matrix_done);
+    card_end();
+
     card_begin("Probed entity offsets", "Fields auto-tuned once their target was first readable.");
     auto probe_row = [](const char* label, uintptr_t v, bool done){
         ImU32 col = done ? IM_COL32(20, 100, 50, 255) : IM_COL32(170, 60, 40, 255);

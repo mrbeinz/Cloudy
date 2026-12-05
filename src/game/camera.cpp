@@ -6,10 +6,10 @@ Camera read_camera(const mem::Process& p, uintptr_t cam_inst, uintptr_t visual_e
     Camera c{};
     if (cam_inst) {
         c.fov = p.read<float>(cam_inst + off::g_auto.camera_fov);
-        p.read_raw(cam_inst + off::camera::position, &c.pos, sizeof(Vec3));
+        p.read_raw(cam_inst + off::g_auto.camera_position_off, &c.pos, sizeof(Vec3));
     }
     if (visual_engine) {
-        p.read_raw(visual_engine + off::visual_engine::view_matrix, c.view, sizeof(c.view));
+        p.read_raw(visual_engine + off::g_auto.visual_view_matrix_off, c.view, sizeof(c.view));
     }
     return c;
 }

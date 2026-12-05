@@ -217,6 +217,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         dbg.probe_humanoid_done     = off::g_auto.humanoid_probed;
         dbg.probe_primitive_done    = off::g_auto.primitive_probed;
         dbg.probe_camera_done       = off::g_auto.camera_fov_probed;
+        dbg.probed_dm_workspace_off = off::g_auto.dm_workspace_off;
+        dbg.probed_ws_camera_off    = off::g_auto.ws_camera_off;
+        dbg.probed_cam_pos_off      = off::g_auto.camera_position_off;
+        dbg.probed_view_matrix_off  = off::g_auto.visual_view_matrix_off;
+        dbg.probe_dm_ws_done        = off::g_auto.dm_workspace_probed;
+        dbg.probe_ws_cam_done       = off::g_auto.ws_camera_probed;
+        dbg.probe_cam_pos_done      = off::g_auto.camera_position_probed;
+        dbg.probe_view_matrix_done  = off::g_auto.view_matrix_probed;
 
         o.begin_frame();
         ImDrawList* dl = ImGui::GetWindowDrawList();
