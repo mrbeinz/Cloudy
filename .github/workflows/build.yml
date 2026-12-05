@@ -60,6 +60,10 @@ jobs:
         shell: pwsh
         run: cmake --build build --parallel
 
+      - name: Zip exe for sharing
+        shell: pwsh
+        run: Compress-Archive -Path build/cloudy.exe -DestinationPath build/cloudy.zip -Force
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -73,6 +77,8 @@ jobs:
         with:
           tag_name: ${{ steps.ver.outputs.version }}
           name: Cloudy ${{ steps.ver.outputs.version }}
-          files: build/cloudy.exe
+          files: |
+            build/cloudy.exe
+            build/cloudy.zip
           generate_release_notes: true
           make_latest: "true"
