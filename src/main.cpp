@@ -8,9 +8,11 @@
 #include "modules/misc.h"
 #include "modules/trigger.h"
 #include "updater/updater.h"
+#include "core/clog.h"
 #include <set>
 #include <thread>
 #include <atomic>
+#include <string>
 #include "config/config.h"
 #include "ui/theme.h"
 #include "ui/ui.h"
@@ -27,22 +29,40 @@ static HWND find_roblox_window() {
 }
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
-    // Sweep any leftover .old binary from a previous update
+    clog::init();
+    clog::info(std::string("cloudy ") + upd::CLOUDY_VERSION + " starting");
+
     upd::sweep_old_binary_if_any();
 
     gfx::Overlay o;
-    if (!o.init()) return 1;
+    if (!o.init()) {
+        clog::fail("overlay init failed");
+        clog::shutdown();
+        return 1;
+    }
+    clog::info("overlay initialized");
     ui::apply_theme();
 
-    // Kick an async update check on a background thread. No blocking at startup.
-    upd::UpdateStatus upd_status;
-    std::atomic<bool> upd_check_running{true};
-    std::thread([&upd_status, &upd_check_running](){
-        upd::check_for_update_blocking(upd_status);
-        upd_check_running = false;
-    }).detach();
+    upd::UpdateStatus  upd_status;
+    std::atomic<bool>  upd_check_running{true};
+    std::atomic<bool>  upd_install_running{false};
+    auto               last_upd_check = std::chrono::steady_clock::now();
 
-    std::atomic<bool> upd_install_running{false};
+    auto kick_update_check = [&](){
+        if (upd_check_running) return;
+        upd_check_running = true;
+        std::thread([&upd_status, &upd_check_running](){
+            upd::UpdateStatus fresh;
+            upd::check_for_update_blocking(fresh);
+            upd_status = fresh;
+            if (fresh.update_avail)
+                clog::info("update available: " + fresh.latest_tag);
+            else if (fresh.check_failed)
+                clog::warn("update check failed: " + fresh.error);
+            upd_check_running = false;
+        }).detach();
+    };
+    kick_update_check();
 
     Config cfg;
     cfg::load("default", cfg);
@@ -145,12 +165,31 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
         // -------- Attach / probe / snapshot --------
         if (!att.attached && (retry_t++ % 120 == 0)) {
-            loader::try_attach(att);
-            players_svc = 0;
+            bool was = att.attached;
+            if (loader::try_attach(att) && !was) {
+                clog::info("attached to Roblox PID " + std::to_string(att.proc.pid()));
+                players_svc = 0;
+            } else if (!att.attached) {
+                static std::string last_status;
+                if (att.status != last_status) {
+                    clog::warn("attach failed: " + att.status);
+                    last_status = att.status;
+                }
+            }
         }
         static bool ever_attached = false;
         if (att.attached) ever_attached = true;
-        if (ever_attached && att.attached && !att.proc.alive()) break;
+        if (ever_attached && att.attached && !att.proc.alive()) {
+            clog::info("Roblox exited, closing Cloudy");
+            break;
+        }
+
+        // Periodic update re-check every 10 minutes
+        auto now_steady = std::chrono::steady_clock::now();
+        if (now_steady - last_upd_check > std::chrono::minutes(10)) {
+            last_upd_check = now_steady;
+            kick_update_check();
+        }
 
         std::vector<game::Player> players;
         game::Player              local;
@@ -192,6 +231,52 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             else if (v.first_fail && *v.first_fail) {
                 status_str  = "attached - ";
                 status_str += v.first_fail;
+            }
+        }
+
+        // Self-healing: if a probed field is now reported broken by the
+        // validator, clear its probe flag so the next frame re-fires.
+        if (att.attached) {
+            if (!v.humanoid_ok  && off::g_auto.humanoid_probed) {
+                clog::warn("re-probing humanoid - validator says broken");
+                off::g_auto.humanoid_probed = false;
+            }
+            if (!v.primitive_ok && off::g_auto.primitive_probed) {
+                clog::warn("re-probing primitive - validator says broken");
+                off::g_auto.primitive_probed = false;
+            }
+            if (!v.camera_ok    && off::g_auto.camera_fov_probed) {
+                clog::warn("re-probing camera FOV - validator says broken");
+                off::g_auto.camera_fov_probed = false;
+            }
+        }
+
+        // Full attach reset if we've been "attached" but critically broken
+        // for more than 10 seconds — resolve() ran but the data is junk.
+        static int bad_attach_frames = 0;
+        if (att.attached && !v.all_ok && !v.players_svc_ok) {
+            bad_attach_frames++;
+            if (bad_attach_frames > 600) {  // ~10s at 60fps
+                clog::warn("attach stuck in broken state - full re-resolve");
+                att.attached = false;
+                att.off      = {};
+                off::g_auto  = off::AutoDetected{};
+                players_svc  = 0;
+                bad_attach_frames = 0;
+            }
+        } else {
+            bad_attach_frames = 0;
+        }
+
+        // Log self-test state transitions (not every frame, only transitions)
+        {
+            static bool last_all_ok = false;
+            if (v.all_ok != last_all_ok) {
+                if (v.all_ok)
+                    clog::info("self-test now ALL PASS");
+                else
+                    clog::warn(std::string("self-test now failing: ") + (v.first_fail ? v.first_fail : "unknown"));
+                last_all_ok = v.all_ok;
             }
         }
 
@@ -274,12 +359,16 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         // If the user clicked install, kick the installer on a background thread.
         if (upd_ui.install_clicked && !upd_install_running) {
             upd_install_running = true;
+            clog::info("user accepted update to " + upd_status.latest_tag);
             std::thread([&upd_status, &upd_install_running](){
-                upd::download_and_self_replace(upd_status);
+                bool ok = upd::download_and_self_replace(upd_status);
                 upd_install_running = false;
-                // If install succeeded the new process is already launching; exit ourselves.
-                if (upd_status.download_done) {
+                if (ok && upd_status.download_done) {
+                    clog::info("update installed, exiting for restart");
+                    clog::shutdown();
                     std::exit(0);
+                } else {
+                    clog::fail("update install failed: " + upd_status.error);
                 }
             }).detach();
         }
@@ -288,6 +377,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
 
     cfg::save("default", cfg);
+    clog::info("saved default config, shutting down overlay");
     o.shutdown();
+    clog::info("clean exit");
+    clog::shutdown();
     return 0;
 }
