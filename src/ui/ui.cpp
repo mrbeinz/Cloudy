@@ -1,6 +1,7 @@
 #include "ui.h"
 #include "theme.h"
 #include "widgets.h"
+#include "updater/updater.h"
 #include <imgui.h>
 #include <cmath>
 #include <cstdio>
@@ -590,7 +591,9 @@ MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status,
         if (remaining > 0) ImGui::Dummy(ImVec2(0, remaining));
         ImGui::Separator();
         ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(110, 135, 175, 255));
-        ImGui::TextUnformatted("v0.12.0  \xc2\xb7  by mrbeinz");
+        char ver_line[64];
+        std::snprintf(ver_line, sizeof(ver_line), "%s \xc2\xb7 by mrbeinz", upd::CLOUDY_VERSION);
+        ImGui::TextUnformatted(ver_line);
         ImGui::PopStyleColor();
         if (upd.update_avail) {
             ImGui::Dummy(ImVec2(0, 4));

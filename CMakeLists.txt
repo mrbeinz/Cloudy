@@ -5,6 +5,13 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
+# CLOUDY_VERSION is injected by CI from the workflow run number (e.g. v0.12.47).
+# Falls back to a dev string for local builds.
+if(NOT DEFINED CLOUDY_VERSION OR CLOUDY_VERSION STREQUAL "")
+    set(CLOUDY_VERSION "v0.12.0-dev")
+endif()
+message(STATUS "Cloudy version: ${CLOUDY_VERSION}")
+
 if(MSVC)
     add_compile_options(/W4 /permissive- /MP /utf-8 /Zi /wd4100 /wd4505)
     add_link_options(/DEBUG)
@@ -21,6 +28,7 @@ file(GLOB_RECURSE APP_SRC
 add_executable(cloudy WIN32 ${APP_SRC})
 
 target_include_directories(cloudy PRIVATE src)
+target_compile_definitions(cloudy PRIVATE CLOUDY_VERSION_STR="${CLOUDY_VERSION}")
 
 target_link_libraries(cloudy PRIVATE
     imgui::imgui

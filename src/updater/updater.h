@@ -3,8 +3,12 @@
 
 namespace upd {
 
-// Build-embedded version. Bump this when tagging a release.
-inline constexpr const char* CLOUDY_VERSION = "v0.12.0";
+// Version is injected at build time via CMake from CLOUDY_VERSION_STR.
+// CI sets it to v0.12.<run_number>; local dev builds fall back to a dev string.
+#ifndef CLOUDY_VERSION_STR
+#define CLOUDY_VERSION_STR "v0.12.0-dev"
+#endif
+inline constexpr const char* CLOUDY_VERSION = CLOUDY_VERSION_STR;
 
 struct UpdateStatus {
     bool        checked        = false;
