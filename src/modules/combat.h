@@ -2,6 +2,8 @@
 #include "game/entity.h"
 #include "game/camera.h"
 #include <cstdint>
+#include <set>
+#include <string>
 
 struct ImDrawList;
 
@@ -9,6 +11,7 @@ namespace mod {
 
 enum Bone     { BONE_ROOT = 0, BONE_HEAD = 1, BONE_TORSO = 2, BONE_NEAREST = 3 };
 enum SmoothCv { CURVE_LINEAR = 0, CURVE_EASE_OUT = 1 };
+enum PredMode { PRED_LINEAR = 0, PRED_ARC = 1 };
 
 struct CombatCfg {
     bool  enabled           = false;
@@ -31,7 +34,12 @@ struct CombatCfg {
     int   input_delay_ms    = 0;
 
     bool  prediction        = true;
+    int   prediction_mode   = PRED_LINEAR;  // 0 linear, 1 arc (ballistic lead)
     float pred_strength     = 0.12f;
+    float projectile_speed  = 1000.f;        // studs/sec, for arc mode
+    float projectile_grav   = 196.2f;        // roblox default gravity
+
+    bool  multi_bone_fallback = true;       // head -> torso -> root cascade
 
     bool  team_check        = true;
     bool  draw_fov          = true;
@@ -57,7 +65,9 @@ void tick_combat(const CombatCfg& cfg,
                  const game::Player& local,
                  const game::Camera& cam,
                  float sw, float sh,
-                 float dt);
+                 float dt,
+                 const std::set<std::string>* whitelist = nullptr,
+                 int whitelist_mode = 0);
 
 void draw_combat_overlay(ImDrawList* dl,
                          const CombatCfg& cfg,

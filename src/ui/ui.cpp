@@ -8,7 +8,23 @@
 
 namespace ui {
 
-enum Tab { TAB_COMBAT, TAB_ESP, TAB_MISC, TAB_DEBUG, TAB_CONFIG };
+enum Tab { TAB_COMBAT, TAB_ESP, TAB_PLAYERS, TAB_MISC, TAB_DEBUG, TAB_CONFIG };
+
+static bool in_whitelist(const std::vector<std::string>& wl, const std::string& name) {
+    for (auto& s : wl) if (s == name) return true;
+    return false;
+}
+
+static void whitelist_add(std::vector<std::string>& wl, const std::string& name) {
+    if (name.empty()) return;
+    if (!in_whitelist(wl, name)) wl.push_back(name);
+}
+
+static void whitelist_remove(std::vector<std::string>& wl, const std::string& name) {
+    for (auto it = wl.begin(); it != wl.end(); ++it) {
+        if (*it == name) { wl.erase(it); return; }
+    }
+}
 static int  g_tab = TAB_COMBAT;
 static char g_profile[64] = "default";
 
@@ -130,7 +146,28 @@ static void tab_combat(Config& c) {
 
     card_begin("Prediction", "Lead targets by their velocity vector.");
     pill_toggle   ("Enable prediction", &c.combat.prediction);
-    labeled_slider("Strength",          &c.combat.pred_strength, 0.f, 0.5f);
+    const char* pmodes[] = { "linear", "arc (ballistic)" };
+    labeled_combo ("Mode",              &c.combat.prediction_mode, pmodes, 2);
+    labeled_slider("Strength (linear)", &c.combat.pred_strength, 0.f, 0.5f);
+    labeled_slider("Projectile speed",  &c.combat.projectile_speed, 50.f, 5000.f, "%.0f");
+    labeled_slider("Gravity",           &c.combat.projectile_grav,  0.f, 500.f,  "%.1f");
+    card_end();
+
+    card_begin("Bone Fallback", "If primary bone is off-screen, cascade head -> torso -> root.");
+    pill_toggle("Multi-bone fallback",  &c.combat.multi_bone_fallback);
+    card_end();
+
+    card_begin("Triggerbot", "Auto-click when a target lands inside your crosshair zone.");
+    pill_toggle     ("Enable",                  &c.trigger.enabled);
+    pill_toggle     ("Hold key (off = toggle)", &c.trigger.hold_key);
+    labeled_kbd     ("Trigger keybind",         &c.trigger.keybind, true);
+    labeled_slider  ("Hit zone (x combat FOV)", &c.trigger.fov_scale,       0.02f, 1.0f, "%.2f");
+    labeled_slider_i("Delay (ms)",              &c.trigger.delay_ms,        0, 500);
+    labeled_slider_i("Delay jitter (ms)",       &c.trigger.delay_jitter_ms, 0, 200);
+    pill_toggle     ("Team check",              &c.trigger.team_check);
+    pill_toggle     ("Respect whitelist",       &c.trigger.respect_whitelist);
+    pill_toggle     ("Hold click (auto-spray)", &c.trigger.held_click);
+    pill_toggle     ("Burst mode",              &c.trigger.burst_mode);
     card_end();
 
     card_begin("Visuals", "What draws on screen for combat.");
@@ -158,6 +195,84 @@ static void tab_esp(Config& c) {
     labeled_color4("Enemy", c.esp.col_enemy);
     labeled_color4("Ally",  c.esp.col_ally);
     labeled_color4("Text",  c.esp.col_text);
+    card_end();
+}
+
+static void tab_players(Config& c, const std::vector<game::Player>& players, const game::Player& local) {
+    card_begin("Whitelist mode", "Choose how the saved list behaves for aim + trigger.");
+    const char* modes[] = { "Disabled", "Exclude (friends)", "Exclusive (only target listed)" };
+    labeled_combo("Mode", &c.whitelist_mode, modes, 3);
+    card_end();
+
+    card_begin("Players in server", "Right side: + add to whitelist, x remove.");
+    if (players.empty()) {
+        help_text("No players snapshot yet - join a game and make sure Self-test passes.");
+    } else {
+        // Table headers
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(110, 135, 175, 255));
+        ImGui::Text("%-24s %-8s %-10s %-10s", "Name", "Team?", "HP", "Dist");
+        ImGui::PopStyleColor();
+        ImGui::Separator();
+
+        for (auto& pl : players) {
+            if (pl.instance == local.instance) continue;
+            bool is_friend = (pl.team_ptr != 0 && pl.team_ptr == local.team_ptr);
+            float dx = pl.position.x - local.position.x;
+            float dy = pl.position.y - local.position.y;
+            float dz = pl.position.z - local.position.z;
+            float dist = std::sqrt(dx*dx + dy*dy + dz*dz);
+
+            char line[128];
+            std::snprintf(line, sizeof(line),
+                "%-24s %-8s %-10.0f %-10.1f",
+                pl.name.empty() ? "(unnamed)" : pl.name.c_str(),
+                is_friend ? "ally" : "enemy",
+                pl.health,
+                dist);
+
+            ImU32 col = pl.alive ? (is_friend ? IM_COL32(40, 110, 180, 255)
+                                              : IM_COL32(30, 50, 90, 255))
+                                 : IM_COL32(150, 60, 60, 255);
+            ImGui::PushStyleColor(ImGuiCol_Text, col);
+            ImGui::TextUnformatted(line);
+            ImGui::PopStyleColor();
+
+            // Add/remove whitelist buttons
+            ImGui::SameLine(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 72);
+            ImGui::PushID(pl.name.c_str());
+            bool listed = in_whitelist(c.whitelist, pl.name);
+            if (listed) {
+                ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(220, 150, 150, 255));
+                if (ImGui::SmallButton("remove")) whitelist_remove(c.whitelist, pl.name);
+                ImGui::PopStyleColor();
+            } else {
+                ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(170, 210, 250, 255));
+                if (ImGui::SmallButton("whitelist")) whitelist_add(c.whitelist, pl.name);
+                ImGui::PopStyleColor();
+            }
+            ImGui::PopID();
+        }
+    }
+    card_end();
+
+    card_begin("Saved whitelist", "Names in your whitelist, persisted in your config profile.");
+    if (c.whitelist.empty()) {
+        help_text("Whitelist is empty. Click 'whitelist' next to any player above to add them.");
+    } else {
+        for (size_t i = 0; i < c.whitelist.size(); ++i) {
+            ImGui::PushID((int)i);
+            ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(40, 60, 100, 255));
+            ImGui::TextUnformatted(c.whitelist[i].c_str());
+            ImGui::PopStyleColor();
+            ImGui::SameLine(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 56);
+            if (ImGui::SmallButton("remove")) {
+                c.whitelist.erase(c.whitelist.begin() + (long)i);
+                ImGui::PopID();
+                break;
+            }
+            ImGui::PopID();
+        }
+    }
     card_end();
 }
 
@@ -408,7 +523,10 @@ static void first_run_window(Config& c) {
 
 // ---------- main draw ----------
 
-MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status, const DebugCtx& dbg) {
+MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status,
+                     const DebugCtx& dbg,
+                     const std::vector<game::Player>& players,
+                     const game::Player& local) {
     MenuBounds mb;
     if (!c.first_run_bound) {
         first_run_window(c);
@@ -439,6 +557,8 @@ MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status, c
         ImGui::Dummy(ImVec2(0, 4));
         if (sidebar_tab("ESP",     ICON_ESP,    g_tab == TAB_ESP))    g_tab = TAB_ESP;
         ImGui::Dummy(ImVec2(0, 4));
+        if (sidebar_tab("Players", ICON_ESP,    g_tab == TAB_PLAYERS))g_tab = TAB_PLAYERS;
+        ImGui::Dummy(ImVec2(0, 4));
         if (sidebar_tab("Misc",    ICON_MISC,   g_tab == TAB_MISC))   g_tab = TAB_MISC;
         ImGui::Dummy(ImVec2(0, 4));
         if (sidebar_tab("Debug",   ICON_DEBUG,  g_tab == TAB_DEBUG))  g_tab = TAB_DEBUG;
@@ -461,11 +581,12 @@ MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status, c
     ImGui::BeginChild("content", ImVec2(0, 0), false);
         ImGui::Dummy(ImVec2(0, 4));
         switch (g_tab) {
-            case TAB_COMBAT: tab_combat(c);  break;
-            case TAB_ESP:    tab_esp(c);     break;
-            case TAB_MISC:   tab_misc(c);    break;
-            case TAB_DEBUG:  tab_debug(dbg); break;
-            case TAB_CONFIG: tab_config(c);  break;
+            case TAB_COMBAT:  tab_combat(c);                       break;
+            case TAB_ESP:     tab_esp(c);                          break;
+            case TAB_PLAYERS: tab_players(c, players, local);      break;
+            case TAB_MISC:    tab_misc(c);                         break;
+            case TAB_DEBUG:   tab_debug(dbg);                      break;
+            case TAB_CONFIG:  tab_config(c);                       break;
         }
     ImGui::EndChild();
     ImGui::PopStyleColor();

@@ -6,6 +6,8 @@
 #include "modules/esp.h"
 #include "modules/combat.h"
 #include "modules/misc.h"
+#include "modules/trigger.h"
+#include <set>
 #include "config/config.h"
 #include "ui/theme.h"
 #include "ui/ui.h"
@@ -30,7 +32,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     cfg::load("default", cfg);
 
     Attachment att;
-    mod::CombatState combat_state;
+    mod::CombatState  combat_state;
+    mod::TriggerState trigger_state;
     bool menu_open   = true;
     bool passthrough = false;
     o.set_click_through(passthrough);
@@ -218,16 +221,24 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         o.begin_frame();
         ImDrawList* dl = ImGui::GetWindowDrawList();
 
+        std::set<std::string> wl_set(cfg.whitelist.begin(), cfg.whitelist.end());
+
         if (cfg.first_run_bound) {
             mod::draw_esp(dl, cfg.esp, players, local, cam, (float)o.w, (float)o.h);
             mod::tick_combat(cfg.combat, combat_state, att.proc,
                              players, local, cam,
-                             (float)o.w, (float)o.h, dt);
+                             (float)o.w, (float)o.h, dt,
+                             &wl_set, cfg.whitelist_mode);
             mod::draw_combat_overlay(dl, cfg.combat, combat_state, (float)o.w, (float)o.h);
+            mod::tick_trigger(cfg.trigger, trigger_state, att.proc,
+                              players, local, cam,
+                              (float)o.w, (float)o.h, dt,
+                              cfg.combat.fov, wl_set, cfg.whitelist_mode);
             mod::draw_misc(dl, cfg.misc, (float)o.w, (float)o.h, fps);
         }
 
-        last_bounds = ui::draw_menu(cfg, menu_open, att.attached, status_str.c_str(), dbg);
+        last_bounds = ui::draw_menu(cfg, menu_open, att.attached, status_str.c_str(), dbg,
+                                    players, local);
 
         o.end_frame();
     }

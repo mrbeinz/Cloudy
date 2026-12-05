@@ -91,6 +91,26 @@ static json serialize(const Config& c) {
     j["first_run_bound"] = c.first_run_bound;
     j["menu_key"]        = c.menu_key;
 
+    json& t = j["trigger"];
+    t["enabled"]           = c.trigger.enabled;
+    t["hold_key"]          = c.trigger.hold_key;
+    t["keybind"]           = c.trigger.keybind;
+    t["fov_scale"]         = c.trigger.fov_scale;
+    t["delay_ms"]          = c.trigger.delay_ms;
+    t["delay_jitter_ms"]   = c.trigger.delay_jitter_ms;
+    t["team_check"]        = c.trigger.team_check;
+    t["respect_whitelist"] = c.trigger.respect_whitelist;
+    t["held_click"]        = c.trigger.held_click;
+    t["burst_mode"]        = c.trigger.burst_mode;
+
+    j["combat"]["prediction_mode"]  = c.combat.prediction_mode;
+    j["combat"]["projectile_speed"] = c.combat.projectile_speed;
+    j["combat"]["projectile_grav"]  = c.combat.projectile_grav;
+    j["combat"]["multi_bone_fallback"] = c.combat.multi_bone_fallback;
+
+    j["whitelist"]      = c.whitelist;
+    j["whitelist_mode"] = c.whitelist_mode;
+
     return j;
 }
 
@@ -150,6 +170,32 @@ static void apply_json(const json& j, Config& c) {
     }
     c.first_run_bound = j.value("first_run_bound", c.first_run_bound);
     c.menu_key        = j.value("menu_key",        c.menu_key);
+
+    if (j.contains("trigger")) {
+        auto& t = j["trigger"];
+        c.trigger.enabled           = t.value("enabled",           c.trigger.enabled);
+        c.trigger.hold_key          = t.value("hold_key",          c.trigger.hold_key);
+        c.trigger.keybind           = t.value("keybind",           c.trigger.keybind);
+        c.trigger.fov_scale         = t.value("fov_scale",         c.trigger.fov_scale);
+        c.trigger.delay_ms          = t.value("delay_ms",          c.trigger.delay_ms);
+        c.trigger.delay_jitter_ms   = t.value("delay_jitter_ms",   c.trigger.delay_jitter_ms);
+        c.trigger.team_check        = t.value("team_check",        c.trigger.team_check);
+        c.trigger.respect_whitelist = t.value("respect_whitelist", c.trigger.respect_whitelist);
+        c.trigger.held_click        = t.value("held_click",        c.trigger.held_click);
+        c.trigger.burst_mode        = t.value("burst_mode",        c.trigger.burst_mode);
+    }
+    if (j.contains("combat")) {
+        auto& k = j["combat"];
+        c.combat.prediction_mode     = k.value("prediction_mode",     c.combat.prediction_mode);
+        c.combat.projectile_speed    = k.value("projectile_speed",    c.combat.projectile_speed);
+        c.combat.projectile_grav     = k.value("projectile_grav",     c.combat.projectile_grav);
+        c.combat.multi_bone_fallback = k.value("multi_bone_fallback", c.combat.multi_bone_fallback);
+    }
+    if (j.contains("whitelist") && j["whitelist"].is_array()) {
+        c.whitelist.clear();
+        for (auto& v : j["whitelist"]) c.whitelist.push_back(v.get<std::string>());
+    }
+    c.whitelist_mode = j.value("whitelist_mode", c.whitelist_mode);
 }
 
 bool save(const std::string& name, const Config& c) {

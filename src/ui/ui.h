@@ -1,7 +1,9 @@
 #pragma once
 #include "config/config.h"
 #include "loader/loader.h"
+#include "game/entity.h"
 #include <cstdint>
+#include <vector>
 
 namespace ui {
 
@@ -50,10 +52,12 @@ struct MenuBounds {
     bool  visible = false;
 };
 
-MenuBounds draw_menu(Config&         c,
-                     bool&           open,
-                     bool            attached,
-                     const char*     status,
-                     const DebugCtx& dbg);
+MenuBounds draw_menu(Config&                              c,
+                     bool&                                open,
+                     bool                                 attached,
+                     const char*                          status,
+                     const DebugCtx&                      dbg,
+                     const std::vector<game::Player>&     players,
+                     const game::Player&                  local);
 
 } // namespace ui
