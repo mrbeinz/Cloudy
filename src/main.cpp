@@ -7,7 +7,10 @@
 #include "modules/combat.h"
 #include "modules/misc.h"
 #include "modules/trigger.h"
+#include "updater/updater.h"
 #include <set>
+#include <thread>
+#include <atomic>
 #include "config/config.h"
 #include "ui/theme.h"
 #include "ui/ui.h"
@@ -24,9 +27,22 @@ static HWND find_roblox_window() {
 }
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    // Sweep any leftover .old binary from a previous update
+    upd::sweep_old_binary_if_any();
+
     gfx::Overlay o;
     if (!o.init()) return 1;
     ui::apply_theme();
+
+    // Kick an async update check on a background thread. No blocking at startup.
+    upd::UpdateStatus upd_status;
+    std::atomic<bool> upd_check_running{true};
+    std::thread([&upd_status, &upd_check_running](){
+        upd::check_for_update_blocking(upd_status);
+        upd_check_running = false;
+    }).detach();
+
+    std::atomic<bool> upd_install_running{false};
 
     Config cfg;
     cfg::load("default", cfg);
@@ -245,8 +261,28 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             mod::draw_misc(dl, cfg.misc, (float)o.w, (float)o.h, fps);
         }
 
+        // Expose updater state to the UI
+        ui::UpdateUI upd_ui;
+        upd_ui.update_avail = upd_status.update_avail;
+        upd_ui.downloading  = upd_install_running.load();
+        upd_ui.check_failed = upd_status.check_failed;
+        upd_ui.latest_tag   = upd_status.latest_tag;
+
         last_bounds = ui::draw_menu(cfg, menu_open, att.attached, status_str.c_str(), dbg,
-                                    players, local);
+                                    players, local, upd_ui);
+
+        // If the user clicked install, kick the installer on a background thread.
+        if (upd_ui.install_clicked && !upd_install_running) {
+            upd_install_running = true;
+            std::thread([&upd_status, &upd_install_running](){
+                upd::download_and_self_replace(upd_status);
+                upd_install_running = false;
+                // If install succeeded the new process is already launching; exit ourselves.
+                if (upd_status.download_done) {
+                    std::exit(0);
+                }
+            }).detach();
+        }
 
         o.end_frame();
     }

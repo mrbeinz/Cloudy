@@ -544,7 +544,8 @@ static void first_run_window(Config& c) {
 MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status,
                      const DebugCtx& dbg,
                      const std::vector<game::Player>& players,
-                     const game::Player& local) {
+                     const game::Player& local,
+                     UpdateUI& upd) {
     MenuBounds mb;
     if (!c.first_run_bound) {
         first_run_window(c);
@@ -583,13 +584,32 @@ MenuBounds draw_menu(Config& c, bool& open, bool attached, const char* status,
         ImGui::Dummy(ImVec2(0, 4));
         if (sidebar_tab("Configs", ICON_CONFIG, g_tab == TAB_CONFIG)) g_tab = TAB_CONFIG;
 
-        // footer with version
-        float remaining = ImGui::GetContentRegionAvail().y - 36.f;
+        // footer with version + update chip
+        float footer_h = upd.update_avail ? 86.f : 36.f;
+        float remaining = ImGui::GetContentRegionAvail().y - footer_h;
         if (remaining > 0) ImGui::Dummy(ImVec2(0, remaining));
         ImGui::Separator();
         ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(110, 135, 175, 255));
-        ImGui::TextUnformatted("v9  \xc2\xb7  by mrbeinz");
+        ImGui::TextUnformatted("v0.12.0  \xc2\xb7  by mrbeinz");
         ImGui::PopStyleColor();
+        if (upd.update_avail) {
+            ImGui::Dummy(ImVec2(0, 4));
+            ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(25, 90, 50, 255));
+            ImGui::Text("New: %s", upd.latest_tag.c_str());
+            ImGui::PopStyleColor();
+            ImGui::PushStyleColor(ImGuiCol_Button,         IM_COL32(170, 230, 190, 255));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered,  IM_COL32(190, 240, 210, 255));
+            const char* lbl = upd.downloading ? "installing..." : "install update";
+            if (ImGui::Button(lbl, ImVec2(148, 24)) && !upd.downloading) {
+                upd.install_clicked = true;
+            }
+            ImGui::PopStyleColor(2);
+        } else if (upd.check_failed) {
+            ImGui::Dummy(ImVec2(0, 4));
+            ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(170, 60, 40, 255));
+            ImGui::TextUnformatted("update check offline");
+            ImGui::PopStyleColor();
+        }
     ImGui::EndChild();
 
     ImGui::SameLine();

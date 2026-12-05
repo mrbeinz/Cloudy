@@ -30,6 +30,7 @@ target_link_libraries(cloudy PRIVATE
     d3dcompiler
     dwmapi
     psapi
+    winhttp
 )
 
 set_target_properties(cloudy PROPERTIES

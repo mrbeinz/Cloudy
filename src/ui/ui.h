@@ -62,12 +62,21 @@ struct MenuBounds {
     bool  visible = false;
 };
 
+struct UpdateUI {
+    bool        update_avail  = false;
+    bool        downloading   = false;
+    bool        check_failed  = false;
+    std::string latest_tag;
+    bool        install_clicked = false;  // out param: UI sets true when user clicks install
+};
+
 MenuBounds draw_menu(Config&                              c,
                      bool&                                open,
                      bool                                 attached,
                      const char*                          status,
                      const DebugCtx&                      dbg,
                      const std::vector<game::Player>&     players,
-                     const game::Player&                  local);
+                     const game::Player&                  local,
+                     UpdateUI&                            upd);
 
 } // namespace ui
