@@ -16,6 +16,10 @@ static bool finite_float(float v) {
     return v == v && v > -1e10f && v < 1e10f;
 }
 
+// Forward declaration — defined later in the file; needed by has_child_named
+// which lives inside the deferred-probe section above probed_name's body.
+static std::string probed_name(const mem::Process& p, uintptr_t inst);
+
 static const char* k_target_services[] = {
     "Workspace", "Players", "Lighting", "ReplicatedStorage",
     "ReplicatedFirst", "ServerStorage", "ScriptContext",
