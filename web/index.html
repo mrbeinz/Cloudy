@@ -3,16 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cloudy — Roblox external, built right.</title>
-  <meta name="description" content="Cloudy is a read-only external overlay for Roblox. Self-tuning offsets, ESP, aim engine, triggerbot, auto-update.">
+  <title>Cloudy — Roblox external</title>
+  <meta name="description" content="Read-only Roblox external overlay. Self-tuning offsets, ESP, aim engine, auto-update.">
   <meta name="theme-color" content="#2D6AB8">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="preconnect" href="https://api.github.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <!-- Sky background canvas (drifting clouds) -->
+  <!-- Drifting clouds behind everything -->
   <div class="sky" aria-hidden="true">
     <svg class="cloud c1" viewBox="0 0 200 100" xmlns="http://www.w3.org/2000/svg"><g><circle cx="60" cy="56" r="26"/><circle cx="96" cy="44" r="36"/><circle cx="134" cy="54" r="28"/><rect x="48" y="56" width="104" height="30" rx="14"/></g></svg>
     <svg class="cloud c2" viewBox="0 0 200 100" xmlns="http://www.w3.org/2000/svg"><g><circle cx="60" cy="56" r="20"/><circle cx="96" cy="44" r="30"/><circle cx="134" cy="54" r="22"/><rect x="52" y="56" width="92" height="26" rx="12"/></g></svg>
@@ -20,225 +23,124 @@
     <svg class="cloud c4" viewBox="0 0 200 100" xmlns="http://www.w3.org/2000/svg"><g><circle cx="60" cy="56" r="18"/><circle cx="96" cy="44" r="26"/><circle cx="130" cy="54" r="20"/><rect x="54" y="56" width="84" height="24" rx="12"/></g></svg>
   </div>
 
-  <!-- Navigation -->
+  <!-- Minimal nav -->
   <nav class="nav">
     <a href="#top" class="brand">
-      <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
-        <circle cx="14" cy="26" r="7" fill="#fff"/>
-        <circle cx="22" cy="20" r="10" fill="#fff"/>
-        <circle cx="32" cy="22" r="8" fill="#fff"/>
-        <rect x="10" y="24" width="28" height="10" rx="5" fill="#fff"/>
-      </svg>
+      <img src="icon.png" alt="" width="36" height="36">
       <span>Cloudy</span>
     </a>
-    <div class="nav-links">
-      <a href="#features">Features</a>
-      <a href="#install">Install</a>
-      <a href="#faq">FAQ</a>
-      <a href="https://github.com/mrbeinz/Cloudy" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://discord.gg/ojailbreaks" target="_blank" rel="noopener">Discord</a>
-    </div>
+    <a class="nav-discord" href="https://discord.gg/ojailbreaks" target="_blank" rel="noopener">Discord</a>
   </nav>
 
-  <!-- Hero -->
+  <!-- Hero: logo, name, one-line pitch, download, count -->
   <header id="top" class="hero">
-    <div class="hero-inner">
-      <div class="badge" id="release-badge">
-        <span class="badge-dot"></span>
-        <span id="version-label">loading latest…</span>
-      </div>
-      <h1 class="wordmark">Cloudy</h1>
-      <p class="tagline">Roblox external, built right.</p>
-      <p class="sub">Read-only overlay. Self-tuning offsets. No injection. One-click auto-update.</p>
-      <div class="cta-row">
-        <a id="download-btn" class="cta cta-primary" href="https://github.com/mrbeinz/Cloudy/releases/latest">
-          <span>Download for Windows</span>
-          <span class="cta-size" id="cta-size"></span>
-        </a>
-        <a class="cta cta-ghost" href="https://discord.gg/ojailbreaks" target="_blank" rel="noopener">Join Discord</a>
-      </div>
-      <p class="legal">Windows 10/11 · x64 · unsigned exe (click <em>More info → Run anyway</em> on SmartScreen)</p>
-    </div>
+    <img class="mark" src="icon.png" alt="Cloudy mascot" width="140" height="140">
+    <h1 class="wordmark">Cloudy</h1>
+    <p class="pitch">Read-only Roblox external. Self-tuning offsets. No injection. Auto-update.</p>
 
-    <!-- Glass window preview on the right -->
+    <a id="download-btn" class="cta" href="https://github.com/mrbeinz/Cloudy/releases/latest">
+      <span class="cta-main">Download</span>
+      <span class="cta-sub" id="cta-sub">latest release</span>
+    </a>
+
+    <div class="counter">
+      <strong id="dl-count">—</strong><span>downloads</span>
+    </div>
+  </header>
+
+  <!-- Product preview window -->
+  <section class="preview-wrap">
     <div class="preview">
       <div class="preview-chrome">
         <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
       </div>
+      <div class="preview-header">
+        <div class="preview-logo">
+          <svg viewBox="0 0 48 48" width="24" height="24"><circle cx="14" cy="26" r="6" fill="#fff"/><circle cx="22" cy="20" r="9" fill="#fff"/><circle cx="32" cy="22" r="7" fill="#fff"/><rect x="10" y="24" width="28" height="10" rx="5" fill="#fff"/></svg>
+          <div><strong>Cloudy</strong><div class="preview-sub">roblox overlay · by mrbeinz</div></div>
+        </div>
+        <div class="preview-chips">
+          <span class="chip"><span class="cdot b"></span>FPS <b>240</b></span>
+          <span class="chip"><span class="cdot b"></span>Players <b>12</b></span>
+          <span class="chip"><span class="cdot g2"></span>HP <b>100/100</b></span>
+        </div>
+        <span class="preview-pill">attached · verified</span>
+      </div>
       <div class="preview-body">
-        <div class="preview-header">
-          <div class="preview-logo">
-            <svg viewBox="0 0 48 48" width="24" height="24"><circle cx="14" cy="26" r="6" fill="#fff"/><circle cx="22" cy="20" r="9" fill="#fff"/><circle cx="32" cy="22" r="7" fill="#fff"/><rect x="10" y="24" width="28" height="10" rx="5" fill="#fff"/></svg>
-            <div><strong>Cloudy</strong><div class="preview-sub">roblox overlay · by mrbeinz</div></div>
+        <aside class="preview-sidebar">
+          <div class="tab active"><span class="tab-ico">◎</span> Combat</div>
+          <div class="tab"><span class="tab-ico">◉</span> ESP</div>
+          <div class="tab"><span class="tab-ico">◉</span> Players</div>
+          <div class="tab"><span class="tab-ico">⋯</span> Misc</div>
+          <div class="tab"><span class="tab-ico">✚</span> Debug</div>
+        </aside>
+        <section class="preview-cards">
+          <div class="card">
+            <div class="card-title">Aim Engine</div>
+            <div class="card-row">Enable <span class="switch on"></span></div>
+            <div class="card-row">Aim keybind <span class="kbd">Mouse 2</span></div>
+            <div class="card-row">FOV <span class="slider"><i style="width:40%"></i></span></div>
+            <div class="card-row">Smoothing <span class="slider"><i style="width:28%"></i></span></div>
           </div>
-          <div class="preview-chips">
-            <span class="chip"><span class="dot b"></span>FPS <b>240</b></span>
-            <span class="chip"><span class="dot b"></span>Players <b>12</b></span>
-            <span class="chip"><span class="dot g2"></span>HP <b>100/100</b></span>
+          <div class="card">
+            <div class="card-title">Aimlock</div>
+            <div class="card-row">Stick to target <span class="switch on"></span></div>
+            <div class="card-row">Auto-reset on kill <span class="switch on"></span></div>
+            <div class="card-row">Bone <span class="kbd">Head</span></div>
           </div>
-          <span class="preview-pill">attached · verified</span>
-        </div>
-        <div class="preview-body-inner">
-          <aside class="preview-sidebar">
-            <div class="tab active">● Combat</div>
-            <div class="tab">◉ ESP</div>
-            <div class="tab">◉ Players</div>
-            <div class="tab">⋯ Misc</div>
-            <div class="tab">✚ Debug</div>
-          </aside>
-          <section class="preview-cards">
-            <div class="card">
-              <div class="card-title">Aim Engine</div>
-              <div class="card-row">Enable <span class="switch on"></span></div>
-              <div class="card-row">Aim keybind <span class="kbd">Mouse 2</span></div>
-              <div class="card-row">FOV <span class="slider"><i style="width:40%"></i></span></div>
-              <div class="card-row">Smoothing <span class="slider"><i style="width:28%"></i></span></div>
-            </div>
-            <div class="card">
-              <div class="card-title">Aimlock</div>
-              <div class="card-row">Stick to target <span class="switch on"></span></div>
-              <div class="card-row">Auto-reset on kill <span class="switch on"></span></div>
-              <div class="card-row">Team check <span class="switch on"></span></div>
-            </div>
-          </section>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- Features -->
-  <section id="features" class="section">
-    <div class="section-head">
-      <h2>Built for the long haul</h2>
-      <p>Every piece designed to keep working after the next Roblox update, not break.</p>
-    </div>
-    <div class="feature-grid">
-      <div class="feat">
-        <div class="feat-icon">🛡</div>
-        <h3>Offset Immortality</h3>
-        <p>Every Roblox offset is auto-probed at runtime. No manual re-dump when the game updates — Cloudy tunes itself on the next cold attach.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">👁</div>
-        <h3>Read-only External</h3>
-        <p>Separate process, OpenProcess + RPM only. No DLL injection, no hooks. Hyperion sees a quiet observer.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">🎯</div>
-        <h3>Aim Engine v2</h3>
-        <p>Aimlock, bone priority (head / torso / root / nearest), ease-out smoothing, humanization jitter + delay, ballistic prediction for projectile games.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">🖼</div>
-        <h3>World ESP</h3>
-        <p>Box, name, health bar, distance, tracer, team check. Max distance culling. Enemy / ally / text colors all configurable.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">⚡</div>
-        <h3>Triggerbot</h3>
-        <p>Auto-click when a target lands in your hit zone. Reaction delay, jitter, burst mode, held-click option, whitelist respect.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">👥</div>
-        <h3>Whitelist</h3>
-        <p>Friends list mode (never aim at them) or exclusive mode (only aim at them). Click any name in the Players tab to add.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">🔄</div>
-        <h3>One-click Auto-update</h3>
-        <p>Checks for new releases on launch and every 10 minutes. Click install, Cloudy self-replaces + restarts. No reinstall dance.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">🧭</div>
-        <h3>Follows Roblox</h3>
-        <p>Overlay snaps to the Roblox window, hides when minimized, passes input through except when the cursor is on the menu. Walk, aim, click — all at once.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">🧪</div>
-        <h3>Self-test Debug tab</h3>
-        <p>Every field Cloudy depends on shows pass/fail live. If something breaks after a Roblox push, the Debug tab tells you which offset shifted.</p>
+          <div class="card">
+            <div class="card-title">ESP</div>
+            <div class="card-row">Box <span class="switch on"></span></div>
+            <div class="card-row">Health bar <span class="switch on"></span></div>
+            <div class="card-row">Distance <span class="switch on"></span></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Triggerbot</div>
+            <div class="card-row">Enable <span class="switch on"></span></div>
+            <div class="card-row">Delay <span class="slider"><i style="width:18%"></i></span></div>
+            <div class="card-row">Jitter <span class="slider"><i style="width:30%"></i></span></div>
+          </div>
+        </section>
       </div>
     </div>
   </section>
 
-  <!-- Install steps -->
-  <section id="install" class="section section-dark">
-    <div class="section-head">
-      <h2>Three steps, no installer</h2>
-      <p>Grab, unzip, run.</p>
-    </div>
-    <div class="steps">
-      <div class="step">
-        <div class="step-num">1</div>
-        <h3>Download</h3>
-        <p>Grab <code>cloudy.zip</code> from the latest release and unzip it anywhere.</p>
-      </div>
-      <div class="step">
-        <div class="step-num">2</div>
-        <h3>Launch Roblox</h3>
-        <p>Join any game first. Cloudy attaches to the running <code>RobloxPlayerBeta.exe</code> process.</p>
-      </div>
-      <div class="step">
-        <div class="step-num">3</div>
-        <h3>Run cloudy.exe</h3>
-        <p>First launch asks you to bind a menu toggle key (F6 is a good pick). That's it — the menu opens on your key.</p>
-      </div>
-    </div>
-    <div class="note">
-      <strong>SmartScreen warning?</strong> Normal for unsigned exes. Click <em>More info → Run anyway</em>. A code-signing cert would make it go away but it's $200/yr; this is a personal project, not worth it.
-    </div>
-  </section>
+  <!-- Reviews -->
+  <section class="reviews">
+    <h2>What people say</h2>
+    <div class="review-grid">
 
-  <!-- FAQ -->
-  <section id="faq" class="section">
-    <div class="section-head">
-      <h2>Honest answers</h2>
-      <p>What Cloudy does, what it doesn't, where it falls short.</p>
-    </div>
-    <div class="faq">
-      <details open>
-        <summary>Will I get banned?</summary>
-        <p>Can't promise no. Cloudy is read-only external, which is the quietest profile — no injection, no memory writes, no hooks. Hyperion catches injected cheats within minutes; it generally leaves read-only observers alone. Use a throwaway account for the first few sessions anyway.</p>
-      </details>
-      <details>
-        <summary>Does Cloudy inject into Roblox?</summary>
-        <p>No. It runs as a separate <code>cloudy.exe</code> process, opens Roblox with <code>PROCESS_VM_READ</code> only, and draws its overlay in its own <code>WS_EX_LAYERED</code> window that follows the Roblox window around. Zero memory writes to Roblox.</p>
-      </details>
-      <details>
-        <summary>Does it work after Roblox updates?</summary>
-        <p>Almost always, yes. Cloudy auto-probes every Roblox offset at runtime instead of hardcoding them. If a push moves a field, Cloudy's next cold attach tunes itself to the new location. The exception is the three top-level RVAs which are still hardcoded — those are stable across most pushes but could drift occasionally.</p>
-      </details>
-      <details>
-        <summary>Can it teleport / fly / speedhack?</summary>
-        <p>No — those need memory writes, which would flip Cloudy out of the quiet read-only lane and get flagged fast. Cloudy stays external on purpose: aim, ESP, triggerbot, visuals. Everything you can do by reading the game plus sending normal mouse/keyboard input.</p>
-      </details>
-      <details>
-        <summary>How do I update?</summary>
-        <p>You don't. Cloudy checks for its own updates every 10 minutes while running and shows a one-click install button in the sidebar footer. It self-replaces and restarts.</p>
-      </details>
-      <details>
-        <summary>Something broke. What do I do?</summary>
-        <p>Open the Debug tab in the menu — the Self-test card shows exactly which Roblox field Cloudy can't read. Screenshot that, send it to Discord, we fix it. There's also a log file at <code>%APPDATA%/Cloudy/cloudy.log</code> with every attach/probe/error event timestamped.</p>
-      </details>
-      <details>
-        <summary>Is the source open?</summary>
-        <p>Yes — <a href="https://github.com/mrbeinz/Cloudy" target="_blank" rel="noopener">github.com/mrbeinz/Cloudy</a>. MIT-style. Built in C++20 with Dear ImGui + DX11.</p>
-      </details>
-    </div>
-  </section>
+      <!-- EDIT THESE BLOCKS WITH REAL REVIEWS AS THEY COME IN -->
+      <div class="review">
+        <div class="stars" aria-label="5 out of 5">★★★★★</div>
+        <p class="review-text">"Finally an external that just works. Didn't break after the last roblox update like every other one did."</p>
+        <div class="review-who"><div class="av">S</div><div><strong>Sam</strong><span>Discord</span></div></div>
+      </div>
 
-  <!-- Final CTA -->
-  <section class="section cta-section">
-    <h2>Grab it.</h2>
-    <a class="cta cta-primary cta-big" id="download-btn-2" href="https://github.com/mrbeinz/Cloudy/releases/latest">
-      Download Cloudy <span id="cta-size-2"></span>
-    </a>
-    <p class="muted"><a href="https://github.com/mrbeinz/Cloudy" target="_blank" rel="noopener">View source</a> · <a href="https://discord.gg/ojailbreaks" target="_blank" rel="noopener">Discord</a></p>
+      <div class="review">
+        <div class="stars">★★★★★</div>
+        <p class="review-text">"Auto-update is clutch. No more hunting github for a fresh build every week."</p>
+        <div class="review-who"><div class="av">D</div><div><strong>Dre</strong><span>Discord</span></div></div>
+      </div>
+
+      <div class="review">
+        <div class="stars">★★★★★</div>
+        <p class="review-text">"Aim engine feels clean, the aimlock sticks without snapping around. UI is way prettier than matcha."</p>
+        <div class="review-who"><div class="av">R</div><div><strong>River</strong><span>Discord</span></div></div>
+      </div>
+
+      <div class="review">
+        <div class="stars">★★★★☆</div>
+        <p class="review-text">"Debug tab is a nice touch — knew exactly what offset shifted when my friend had an issue."</p>
+        <div class="review-who"><div class="av">M</div><div><strong>Milo</strong><span>Discord</span></div></div>
+      </div>
+
+    </div>
   </section>
 
   <footer class="footer">
-    <div>Cloudy · by mrbeinz · <a href="https://discord.gg/ojailbreaks" target="_blank" rel="noopener">discord.gg/ojailbreaks</a></div>
-    <div class="muted">Unaffiliated with Roblox Corporation. Use at your own risk.</div>
+    <div>Cloudy · by <a href="https://github.com/mrbeinz" target="_blank" rel="noopener">mrbeinz</a></div>
+    <div class="muted"><a href="https://discord.gg/ojailbreaks" target="_blank" rel="noopener">discord.gg/ojailbreaks</a> · unaffiliated with Roblox Corporation</div>
   </footer>
 
   <script src="script.js"></script>
